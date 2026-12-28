@@ -15,7 +15,18 @@
         <a href="/vault" {% if section == "credentials" %}aria-current="page"{% endif %}>Credentials</a>
         <a href="/vault?section=documents" {% if section == "documents" %}aria-current="page"{% endif %}>Documents</a>
     </nav>
-    <h1>{{ section | capitalize }}</h1>
+    {% if section == "credentials" %}
+    {% include "credentials.html" %}
+    {% else %}
+    <h1>Documents</h1>
+    {% endif %}
     <ul id="records"></ul>
+    {% if section == "credentials" %}
+    <div class="actions" id="pages" hidden>
+        <button type="button" class="secondary" id="previous">Previous</button>
+        <span id="page"></span>
+        <button type="button" class="secondary" id="next">Next</button>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

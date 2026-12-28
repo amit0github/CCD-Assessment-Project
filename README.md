@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The browser client supports registration, sign-in, sign-out and navigation between personal vault lists. FastAPI serves the client and REST API, with SQLite for account and vault records. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The browser client supports account access, credential management and document listing. FastAPI serves the client and REST API, with SQLite for account and vault records. Use fictional data throughout development.
 
 ## Run locally
 
@@ -48,8 +48,11 @@ The default file is `data/cloudvault.sqlite3`. Set `CLOUDVAULT_DB_PATH` to overr
 Configure `CLOUDVAULT_KEY_PATH` before starting the server to load encrypted vault lists. See [vault key management](docs/key-management.md). The account screens work without a key. In that configuration the vault shows a service unavailable message.
 
 1. Open [registration](http://127.0.0.1:8000/register) and enter a fictional email and a test password of 12 to 128 characters. Registration gives the same confirmation for new and existing addresses.
-2. Use [Sign in](http://127.0.0.1:8000/login) to open the vault. Switch between **Credentials** and **Documents** to view up to 50 recent titles or filenames. Use the API examples below to populate the lists.
-3. Select **Sign out** to end the current session. After expiry, opening a vault page prompts you to sign in again.
+2. Use [Sign in](http://127.0.0.1:8000/login) to open the vault. Select **Add credential** and enter a title, username and password. The website and category are optional. The generator supports 8–72 characters and selectable character groups. Strength feedback is an estimate for passwords up to 72 characters.
+3. Search by title, username, website or category. Select a category to narrow the results, then select **Search**. Use **Clear** to return to the full list. Saving or deleting a record also resets the filters.
+4. Select **Reveal** to view a password and enable **Copy**. The password hides after 30 seconds, on navigation or when the tab becomes hidden. Clear the system clipboard separately after copying.
+5. Use **Edit** and leave the password blank to retain it. **Delete** requires confirmation. The **Documents** view lists recent filenames uploaded through the API.
+6. Select **Sign out** to end the current session. After expiry, opening a vault page prompts you to sign in again.
 
 ## Try the account API locally
 

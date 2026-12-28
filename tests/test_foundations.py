@@ -52,3 +52,13 @@ async def test_private_client_pages_use_local_assets_and_disable_caching(
 async def test_vault_rejects_unrecognised_sections(client):
     page = await client.get("/vault?section=unknown")
     assert page.status_code == 422
+
+
+async def test_credential_controls_are_scoped_to_the_credentials_view(client):
+    page = await client.get("/vault")
+    documents = await client.get("/vault?section=documents")
+    for marker in ('id="filters"', 'id="editor"', 'id="confirmation"', 'type="password"'):
+        assert marker in page.text
+        assert marker not in documents.text
+    for module in ("credentials", "credential-dialogs"):
+        assert (await client.get(f"/static/{module}.js")).status_code == 200

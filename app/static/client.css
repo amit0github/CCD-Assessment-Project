@@ -38,7 +38,7 @@ label {
     font-size: 0.95rem;
 }
 
-input {
+input, select {
     width: 100%;
     min-width: 0;
     border: 1px solid #8191ab;
@@ -107,7 +107,139 @@ nav a[aria-current] {
     border-radius: 0.8rem;
     padding: 1rem;
     margin-top: 0.75rem;
+}
+
+.toolbar, .actions:not([hidden]), .secret {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.toolbar {
+    justify-content: space-between;
+}
+
+.secondary, .danger {
+    color: var(--blue);
+    background: #edf2ff;
+}
+
+.secondary:hover {
+    background: #dce6ff;
+}
+
+.danger {
+    color: #a12031;
+    background: #fff0f1;
+}
+
+.danger:hover {
+    background: #fbdce0;
+}
+
+#filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+#filters input, #filters select {
+    margin: 0.4rem 0 0;
+    background: white;
+    color: inherit;
+    font-weight: 400;
+}
+
+#records h2, dialog h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+}
+
+#records p {
+    margin: 0.4rem 0;
+    color: #52627b;
+}
+
+#records p:empty {
+    margin: 0;
+}
+
+.secret {
+    margin: 1rem 0;
+    padding-block: 0.8rem;
+    border-block: 1px solid #dbe3ef;
+}
+
+.password {
+    flex: 1 1 10rem;
+    min-width: 0;
+    white-space: pre-wrap;
+    font-family: ui-monospace, monospace;
+}
+
+dialog {
+    width: min(30rem, 94vw);
+    max-height: 90dvh;
+    border: 0;
+    border-radius: 1.1rem;
+    color: inherit;
+    padding: clamp(1rem, 4vw, 1.75rem);
+    overflow-wrap: anywhere;
+}
+
+dialog::backdrop {
+    background: #11234980;
+}
+
+dialog form {
+    margin-top: 1rem;
+}
+
+dialog input, #strength {
+    margin: 0;
+}
+
+#editor {
+    width: min(44rem, 94vw);
+}
+
+.metadata {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.7rem 1rem;
+}
+
+.metadata input {
+    margin-top: 0.4rem;
+    font-weight: 400;
+}
+
+summary {
+    cursor: pointer;
+    color: var(--blue);
     font-weight: 600;
+    padding-block: 0.5rem;
+}
+
+.options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+}
+
+.options label:first-child, .options button {
+    grid-column: 1 / -1;
+}
+
+.options input[type="checkbox"] {
+    width: 1rem;
+    margin-right: 0.25rem;
+}
+
+.options input[type="number"] {
+    width: 6rem;
 }
 
 @media (max-width: 42rem) {
@@ -120,5 +252,26 @@ nav a[aria-current] {
         flex: 1;
         text-align: center;
         padding-inline: 0.25rem;
+    }
+
+    #filters {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    #filters label {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .toolbar button {
+        width: 100%;
+    }
+
+    main:has(#vault) {
+        margin-top: 1.5rem;
+    }
+
+    nav {
+        margin-bottom: 1rem;
     }
 }

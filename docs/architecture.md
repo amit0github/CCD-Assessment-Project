@@ -82,6 +82,14 @@ The vault checks the session through `GET /api/v1/auth/me` before displaying the
 
 The account and vault pages use `Cache-Control: no-store`. Leaving the vault clears the rendered records. Restoring a page from the browser’s back-forward cache triggers a fresh load. The [browser evidence](evidence/index.md#checkpoint-12--browser-account-access-and-vault-navigation) records the local checks.
 
+### Credential controls
+
+The client requests 51 records and displays 50 per page. The extra result determines whether to offer a next page. Ordinary browsing uses GET. Searching sends the query and category in a POST body to keep them out of URLs. Category choices come from the owner's records. Saving or deleting refreshes the categories and returns to the first unfiltered page.
+
+The editor compares metadata with the original record and sends only changed fields on PATCH. Clearing an optional value sends null. An empty password field preserves the saved password. Generation uses the password API. A 350 ms delay groups typing before the strength request, and a revision counter discards outdated responses.
+
+The client renders metadata through text nodes. Reveal retrieves one password on demand and enables the clipboard action. A new reveal masks the previous value. Navigation, a hidden tab or a 30-second timeout clears the displayed password. The client discards late responses after masking. The system clipboard has its own lifetime. The [browser checks](evidence/index.md#checkpoint-13--credential-management) cover these interactions.
+
 ## Proposed deployment
 
 ```mermaid
@@ -103,7 +111,7 @@ flowchart LR
 | Server-side encryption | Argon2id hashes account passwords. AES-256-GCM protects recoverable vault data. The service can decrypt it, so compromise of the VM or master key could expose all users. Keep the key separate from the database and rehearse recovery with fictional data. |
 | HTTPS and monitoring | Use Nginx with a trusted certificate and renewal checks. Keep Uvicorn private. Use CloudWatch instance metrics and sanitised service logs to investigate failures. |
 
-The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser supports the health check, account access and vault navigation.
+The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser supports the health check, account access, vault navigation and credential management.
 
 ## Provider comparison criteria
 

@@ -1,4 +1,5 @@
 import { api, messageFor } from "./api.js";
+import { credentialView } from "./credentials.js";
 
 const account = document.querySelector("#account");
 const vault = document.querySelector("#vault");
@@ -8,8 +9,10 @@ const logout = document.querySelector("#logout");
 const notice = document.querySelector("#notice");
 const email = document.querySelector("#account-email");
 const error = document.querySelector("#error");
+let credentials;
 
 function clearVault() {
+    credentials?.clear();
     account.hidden = true;
     vault.hidden = true;
     email.textContent = "";
@@ -32,10 +35,15 @@ async function loadVault() {
         account.hidden = false;
         vault.hidden = false;
         notice.textContent = "Loading " + section + "…";
-        const items = await api("/" + section);
+        if (section === "credentials") {
+            credentials = credentialView({ records, notice, error, handleError });
+            await credentials.load();
+            return;
+        }
+        const items = await api("/documents");
         for (const item of items) {
             const row = document.createElement("li");
-            row.textContent = section === "credentials" ? item.title : item.filename;
+            row.textContent = item.filename;
             records.append(row);
         }
         notice.textContent = items.length ? "" : "No " + section + " yet.";
@@ -46,6 +54,7 @@ async function loadVault() {
 }
 
 logout.addEventListener("click", async () => {
+    credentials?.mask();
     logout.disabled = true;
     error.textContent = "";
     try {

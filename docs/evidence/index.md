@@ -249,3 +249,36 @@ On 28 December 2026, Playwright drove Chromium 147.0.7727.15 against local Uvico
 - [x] Layout checks passed at 1280 × 800, 390 × 844 and 320 × 640 without horizontal overflow.
 
 The first screenshots showed a stray indicator inherited from the service-status page. Renaming the vault notice removed it. The screenshots above are from the retest. The full suite passed **194 tests** with warnings treated as errors, including five new checks for page routes, local assets, security headers and section validation.
+
+## Checkpoint 13 — Credential management
+
+On 28 December 2026, Playwright drove Chromium 147.0.7727.15 against local Uvicorn with a disposable SQLite database and key. The [requirements matrix](../requirements.md) links these checks to F03–F06 and F08. The screenshots support report section 3.1.3 and the interaction examples and test results support section 3.1.4.
+
+1. [Desktop editor](local/credential-generator-desktop.png) shows a masked 24-character generated password and strength estimate.
+2. [Desktop results](local/credential-list-desktop.png) show the saved credential with its password masked.
+3. [Mobile search](local/credential-search-mobile.png) combines a case-insensitive query with a category filter.
+4. [Mobile deletion](local/credential-delete-mobile.png) identifies the record and offers cancellation before the irreversible action.
+
+### Selected client and API interactions
+
+The [list client](../../app/static/credentials.js) and [editor](../../app/static/credential-dialogs.js) use the shared API client. The examples below omit passwords, identifiers, cookies and token values. Every write carried a CSRF header.
+
+| Action | Request | Observed response |
+|---|---|---|
+| Generate | `POST /api/v1/passwords/generate` with length 24 and symbols disabled | 200 with a password matching the selected groups |
+| Estimate strength | `POST /api/v1/passwords/strength` | 200 with a score and label |
+| Save | `POST /api/v1/credentials` | 201 with metadata |
+| Search | `POST /api/v1/credentials/search` with `{"query":"EXAMPLE.COM","category":"Work","limit":51,"offset":0}` | 200 with the matching record |
+| Reveal | `POST /api/v1/credentials/{id}/reveal` | 200 on demand, then 401 in the expired-session test |
+| Edit | `PATCH /api/v1/credentials/{id}` with `{"title":"Example Mail updated","url":null}` | 200 with the updated metadata |
+| Confirm deletion | `DELETE /api/v1/credentials/{id}` | 204 and an empty list after refresh |
+
+### Browser results
+
+- The complete create, search, reveal, copy, edit and delete sequence passed at 1280 × 800 and 390 × 844. The edit preserved the original password. Cancelling deletion retained the record and the confirmation initially focused Cancel.
+- A denied clipboard write displayed a failure message. With permission granted, the test compared the copied value to the generated password and cleared the test clipboard.
+- Hide and navigation to Documents followed by Back restored masking. Advancing the browser clock by 30 seconds and simulating a hidden tab each cleared the displayed value. An expired session redirected to sign-in.
+- A 51-record fixture produced two pages. A combined query and category returned one matching record. A missing term returned an empty state.
+- At 320 × 640, HTML-like titles, usernames and categories appeared as literal text. The test found no injected elements or horizontal overflow. Escape cleared the editor password. Browser storage stayed empty and the final run reported no JavaScript errors.
+
+The first sign-out check exposed a Clear button ID that shadowed the form reset method. Renaming it restored sign-out. The retest also confirmed that single-page results hide pagination and that Documents loads independently of the editor. The checkpoint 12 browser flow passed again. The full suite passed **195 tests** with warnings treated as errors, including a new check for credential controls and assets.
