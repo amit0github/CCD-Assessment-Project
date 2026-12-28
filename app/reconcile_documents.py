@@ -1,7 +1,8 @@
-"""Offline inspection and recovery of interrupted local document operations."""
+"""Offline inspection and recovery of interrupted document operations."""
 
 import argparse
 import os
+from contextlib import ExitStack
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,6 +13,7 @@ from app.models import Document
 from app.security.encryption import InvalidEnvelope
 from app.security.keys import KeyConfigurationError, load_cipher
 from app.services.documents import UploadConflict, reconcile_document
+from app.storage import configured_storage
 from app.storage.local import LocalStorage
 
 
@@ -21,23 +23,27 @@ def main() -> int:
         "--apply", action="store_true", help="Apply changes with the server stopped"
     )
     args = parser.parse_args()
-    if os.getenv("CLOUDVAULT_ENV", "local") != "local":
-        parser.error("This command supports local storage only")
+    environment = os.getenv("CLOUDVAULT_ENV", "local")
+    if environment not in {"local", "production"}:
+        parser.error("CLOUDVAULT_ENV must be local or production")
+    resources = ExitStack()
     try:
-        cipher = load_cipher(production=False)
+        production = environment == "production"
+        cipher = load_cipher(production=production)
         if cipher is None:
             parser.error("Set CLOUDVAULT_KEY_PATH before reconciliation")
-        store = LocalStorage.configured()
-        if args.apply and not store.directory.is_dir():
+        store = resources.enter_context(configured_storage(production))
+        if args.apply and isinstance(store, LocalStorage) and not store.directory.is_dir():
             parser.error("Verify the local object directory exists before applying recovery")
         engine = make_engine()
     except (KeyConfigurationError, OSError, ValueError):
-        parser.error("Check the local database, storage and key configuration")
+        resources.close()
+        parser.error("Check the database, storage and key configuration")
 
     failed = False
     mode = "apply" if args.apply else "dry run"
     try:
-        with Session(engine) as db:
+        with resources, Session(engine) as db:
             pending = db.scalars(
                 select(Document).where(Document.state.in_(("pending_upload", "pending_delete")))
             ).all()
@@ -52,7 +58,7 @@ def main() -> int:
                     action = "unresolved; inspect before retrying"
                 print(f"{record_id}: {action}")
     except SQLAlchemyError:
-        parser.error("Unable to read the local document database")
+        parser.error("Unable to read the document database")
     finally:
         engine.dispose()
     return int(failed)

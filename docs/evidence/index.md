@@ -204,3 +204,21 @@ The [redacted HTTP and recovery trace](local/document-recovery.txt) records actu
 | Deletion retry | Storage failure and database failure after object removal both left a hidden pending deletion. Retrying removed the matching row and object. A later download returned 404. |
 | Offline recovery | The dry run preserved three pending rows and two objects. Applying recovery published the verified upload, cleared the missing upload and completed deletion. A second apply found zero pending operations. A separate test kept damaged data pending and reported a nonzero exit status. |
 | Regression | The complete suite passed **173 tests**, including 47 document cases. Ruff lint, formatting and dependency checks passed. |
+
+## Checkpoint 11 — Private S3 adapter and scoped IAM
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, boto3 and Botocore 1.45.8, disposable SQLite data and fictional SDK credentials
+- **Report sections:** 3.1.2 for the [data flow](../diagrams/s3-flow.png), 3.1.4 for the [SDK tests](local/s3-stub-tests.txt) and 3.2 for the [permission matrix and bucket checklist](../s3.md)
+
+| Check | Observed result |
+|---|---|
+| Storage contract | Both adapters passed exclusive creation, bounded reads, decryption and repeatable deletion. Stubber checked the configured bucket, opaque prefix, binary media type, SSE-S3 and conditional write parameters. |
+| Document API | The captured upload body decrypted to the original fixture. The owner downloaded it byte-for-byte. Foreign download and deletion returned 404 without SDK calls. |
+| Denials and retries | Stubbed access denials produced generic storage failures. Upload and deletion retries completed without duplication. A 412 retry rejected damaged ciphertext before accepting a verified object. |
+| Recovery | An ambiguous 403 left the pending row intact. A missing bucket remained an error. An explicit missing key was distinguished from both cases. |
+| Configuration | The production storage path selected S3 with HTTPS and no explicit credentials. Missing or malformed settings blocked startup. The Windows test substituted a disposable cipher to isolate storage selection. |
+| Policy checks | Local tests checked the exact role actions, resource scope and TLS conditions. The bucket policy contained only a deny statement for insecure transport. |
+| Regression | All 16 storage tests passed. The full suite passed **189 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
+
+The first test fixture treated the boto3 client as a context manager. Using explicit client closure resolved the setup error. All AWS calls were stubbed. The tests establish request behaviour and policy structure. Live enforcement and the bucket configuration remain to be demonstrated.

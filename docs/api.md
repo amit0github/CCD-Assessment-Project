@@ -114,7 +114,7 @@ The key is optional for compatibility with earlier clients. Each unkeyed POST cr
 
 Both operations require the signed-in owner. Foreign or missing IDs return 404. Downloads also return 404 for pending records. If deletion returns 503, retry the same ID. A pending deletion stays hidden and can resume even when the object was already removed. After successful deletion, another DELETE returns 404.
 
-The local adapter stores ciphertext only. Use the [offline recovery procedure](management.md) for interrupted operations. Production document storage requires the planned S3 integration.
+Both adapters store ciphertext only. Production uses [private S3](s3.md). Use the [offline recovery procedure](management.md) for interrupted operations.
 
 ## Error responses
 

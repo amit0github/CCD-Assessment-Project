@@ -12,7 +12,7 @@ from app.models import Document
 from app.schemas import DocumentMetadata, DocumentView, StoredDocumentMetadata
 from app.security.encryption import HEADER_SIZE, TAG_SIZE, InvalidEnvelope, VaultCipher, VaultField
 from app.services.file_validation import MAX_FILE_BYTES, validate_document
-from app.storage.local import LocalStorage
+from app.storage import DocumentStore
 
 
 class UploadConflict(ValueError):
@@ -44,7 +44,7 @@ def _view(record: Document, metadata: StoredDocumentMetadata) -> DocumentView:
 
 
 def _read_content(
-    store: LocalStorage, cipher: VaultCipher, record: Document, metadata: StoredDocumentMetadata
+    store: DocumentStore, cipher: VaultCipher, record: Document, metadata: StoredDocumentMetadata
 ) -> bytes:
     expected = metadata.size_bytes + HEADER_SIZE + TAG_SIZE
     envelope = store.get(record.id, expected)
@@ -77,7 +77,7 @@ def _publish(db: Session, owner_id: UUID, record_id: UUID) -> None:
 def create_document(
     db: Session,
     cipher: VaultCipher,
-    store: LocalStorage,
+    store: DocumentStore,
     owner_id: UUID,
     filename: str,
     content_type: str,
@@ -112,18 +112,16 @@ def create_document(
             raise UploadConflict
         if record.state == "ready":
             return view
-        try:
-            _read_content(store, cipher, record, metadata)
-        except FileNotFoundError:
-            pass
-        else:
-            _publish(db, owner_id, record_id)
-            return view
-
     # Persist the pending identity before writing the object so interruptions can be reconciled.
     db.commit()
     ciphertext = cipher.encrypt(data, field=VaultField.DOCUMENT_CONTENT, **identity)
-    store.put(record_id, ciphertext)
+    try:
+        store.put(record_id, ciphertext)
+    except FileExistsError:
+        # Conditional writes distinguish a retry from an absent object without ListBucket.
+        if inserted is not None:
+            raise UploadConflict from None
+        _read_content(store, cipher, record, metadata)
     _publish(db, owner_id, record_id)
     return view
 
@@ -142,7 +140,7 @@ def list_documents(
 
 
 def download_document(
-    db: Session, cipher: VaultCipher, store: LocalStorage, owner_id: UUID, record_id: UUID
+    db: Session, cipher: VaultCipher, store: DocumentStore, owner_id: UUID, record_id: UUID
 ) -> tuple[DocumentMetadata, bytes] | None:
     record = db.scalar(
         select(Document).where(
@@ -164,7 +162,7 @@ def _remove_pending(db: Session, owner_id: UUID, record_id: UUID, state: str) ->
     db.commit()
 
 
-def delete_document(db: Session, store: LocalStorage, owner_id: UUID, record_id: UUID) -> bool:
+def delete_document(db: Session, store: DocumentStore, owner_id: UUID, record_id: UUID) -> bool:
     marked = db.scalar(
         update(Document)
         .where(
@@ -184,7 +182,7 @@ def delete_document(db: Session, store: LocalStorage, owner_id: UUID, record_id:
 
 
 def reconcile_document(
-    db: Session, cipher: VaultCipher, store: LocalStorage, record: Document, *, apply: bool
+    db: Session, cipher: VaultCipher, store: DocumentStore, record: Document, *, apply: bool
 ) -> str:
     """Inspect or finish one interrupted operation while the application is offline."""
     owner_id, record_id = record.owner_id, record.id

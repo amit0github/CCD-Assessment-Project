@@ -1,0 +1,39 @@
+@startuml
+title CloudVault private document flow
+skinparam shadowing false
+hide footbox
+actor "Signed-in owner" as User
+participant "FastAPI on EC2" as API
+participant "VaultCipher" as Cipher
+database "SQLite on EBS" as DB
+participant "boto3 and EC2 role" as SDK
+collections "Private S3 bucket" as S3
+
+User -> API: HTTPS multipart upload
+API -> API: Check session, origin, CSRF and file
+API -> Cipher: Encrypt metadata and content separately
+Cipher --> API: Two authenticated envelopes
+API -> DB: Encrypted metadata and pending_upload
+API -> SDK: Ciphertext and opaque UUID
+SDK -> S3: HTTPS PutObject with If-None-Match and SSE-S3
+S3 --> SDK: Write confirmed
+SDK --> API: Success
+API -> DB: Mark ready
+API --> User: 201 Document metadata
+
+User -> API: GET document download
+API -> DB: Look up ready row by owner and UUID
+alt Owned record
+    DB --> API: Encrypted metadata
+    API -> Cipher: Authenticate metadata
+    API -> SDK: Request object by UUID
+    SDK -> S3: HTTPS GetObject
+    S3 --> SDK: Encrypted envelope
+    SDK --> API: Bounded bytes
+    API -> Cipher: Verify tag and decrypt
+    Cipher --> API: Authenticated file bytes
+    API --> User: HTTPS attachment with no-store
+else No matching record
+    API --> User: 404 without S3 access
+end
+@enduml

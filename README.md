@@ -26,6 +26,8 @@ Production requires `CLOUDVAULT_KEY_PATH` to point to a service-owned 32-byte ke
 
 Set `CLOUDVAULT_ORIGIN` in production to the exact public HTTPS origin, including any non-default port and omitting the trailing slash. Local development defaults to the current loopback origin. Use the same hostname and port throughout an account flow.
 
+Production requires `CLOUDVAULT_S3_BUCKET` and `AWS_REGION`. The service uses the EC2 instance role through boto3 and fails startup when either setting is missing or malformed. See the [private S3 checklist and permissions](docs/s3.md). Local tests use Botocore Stubber with fictional credentials.
+
 ## Initialise the database
 
 Run the migration from the repository root after installing the dependencies. The status page runs independently of the database.
@@ -89,4 +91,5 @@ The development lock includes runtime and testing dependencies. To regenerate it
 - [Database relationship diagram](docs/diagrams/vault-schema.png)
 - [Encryption sequence](docs/diagrams/encryption.png) and [key management](docs/key-management.md)
 - [Account and session sequence](docs/diagrams/authentication.png)
+- [Private S3 data flow](docs/diagrams/s3-flow.png) and [storage permissions](docs/s3.md)
 - [Report evidence and local test results](docs/evidence/index.md)

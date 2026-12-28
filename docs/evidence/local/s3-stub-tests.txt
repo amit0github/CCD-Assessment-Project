@@ -1,0 +1,20 @@
+Local pytest results with Botocore Stubber and fictional credentials.
+Command: python -m pytest -v -W error --tb=short tests/test_storage.py
+Only test names, outcomes and the summary are retained. No live AWS requests.
+tests/test_storage.py::test_encrypted_storage_contract[local] PASSED     [  6%]
+tests/test_storage.py::test_encrypted_storage_contract[s3] PASSED        [ 12%]
+tests/test_storage.py::test_access_denied_is_sanitised[get_object] PASSED [ 18%]
+tests/test_storage.py::test_access_denied_is_sanitised[put_object] PASSED [ 25%]
+tests/test_storage.py::test_access_denied_is_sanitised[delete_object] PASSED [ 31%]
+tests/test_storage.py::test_only_explicit_missing_key_is_absent PASSED   [ 37%]
+tests/test_storage.py::test_incomplete_stream_is_closed_and_rejected PASSED [ 43%]
+tests/test_storage.py::test_production_fails_closed[CLOUDVAULT_S3_BUCKET-] PASSED [ 50%]
+tests/test_storage.py::test_production_fails_closed[CLOUDVAULT_S3_BUCKET-public/path] PASSED [ 56%]
+tests/test_storage.py::test_production_fails_closed[AWS_REGION-] PASSED  [ 62%]
+tests/test_storage.py::test_production_fails_closed[AWS_REGION-https://example.com] PASSED [ 68%]
+tests/test_storage.py::test_production_uses_only_s3_and_role_credentials PASSED [ 75%]
+tests/test_storage.py::test_policy_allows_only_document_operations_over_tls PASSED [ 81%]
+tests/test_storage.py::test_document_api_s3_lifecycle_and_retries PASSED [ 87%]
+tests/test_storage.py::test_conditional_retry_verifies_stored_object_before_publication PASSED [ 93%]
+tests/test_storage.py::test_recovery_preserves_pending_row_on_ambiguous_403 PASSED [100%]
+============================= 16 passed in 5.16s ==============================

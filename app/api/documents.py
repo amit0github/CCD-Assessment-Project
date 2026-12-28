@@ -15,20 +15,17 @@ from app.schemas import DocumentView
 from app.security.sessions import CurrentUser
 from app.services import documents
 from app.services.file_validation import MAX_FILE_BYTES, DocumentTooLarge, InvalidDocument
-from app.storage.local import LocalStorage
+from app.storage import DocumentStore
 
 router = APIRouter(prefix="/api/v1/documents", tags=["Documents"])
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 16 * 1024
 
 
-def get_store(request: Request) -> LocalStorage:
-    store = request.app.state.document_store
-    if store is None:
-        raise HTTPException(status_code=503, detail="Document storage is unavailable")
-    return store
+def get_store(request: Request) -> DocumentStore:
+    return request.app.state.document_store
 
 
-Store = Annotated[LocalStorage, Depends(get_store)]
+Store = Annotated[DocumentStore, Depends(get_store)]
 
 
 async def _bounded_stream(request: Request) -> AsyncGenerator[bytes, None]:

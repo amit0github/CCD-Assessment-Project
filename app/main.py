@@ -21,7 +21,7 @@ from app.security.keys import load_cipher
 from app.security.login_limits import LoginLimiter
 from app.services.credentials import SearchLimitExceeded
 from app.services.documents import UploadConflict
-from app.storage.local import LocalStorage
+from app.storage import configured_storage
 
 APP_DIR = Path(__file__).resolve().parent
 environment = os.getenv("CLOUDVAULT_ENV", "local")
@@ -35,16 +35,16 @@ async def lifespan(application: FastAPI):
     application.state.vault_cipher = load_cipher(production=application.state.production)
     application.state.origin = configured_origin(application.state.production)
     application.state.login_limiter = LoginLimiter()
-    application.state.engine = make_engine()
-    application.state.document_store = (
-        None if application.state.production else LocalStorage.configured()
-    )
-    try:
-        yield
-    finally:
-        application.state.engine.dispose()
-        del application.state.engine
-        del application.state.vault_cipher
+    with configured_storage(application.state.production) as store:
+        application.state.document_store = store
+        application.state.engine = make_engine()
+        try:
+            yield
+        finally:
+            application.state.engine.dispose()
+            del application.state.engine
+            del application.state.document_store
+            del application.state.vault_cipher
 
 
 docs_url = "/docs" if environment == "local" else None
