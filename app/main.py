@@ -11,11 +11,13 @@ from fastapi_offline import FastAPIOffline
 
 from app.api.auth import router as auth_router
 from app.api.credentials import router as credentials_router
+from app.api.password_tools import router as password_router
 from app.database import make_engine
 from app.security.csrf import configured_origin, protect_mutations
 from app.security.encryption import InvalidEnvelope
 from app.security.keys import load_cipher
 from app.security.login_limits import LoginLimiter
+from app.services.credentials import SearchLimitExceeded
 
 APP_DIR = Path(__file__).resolve().parent
 environment = os.getenv("CLOUDVAULT_ENV", "local")
@@ -51,6 +53,7 @@ else:
     app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
 app.include_router(auth_router, dependencies=[Depends(protect_mutations)])
 app.include_router(credentials_router, dependencies=[Depends(protect_mutations)])
+app.include_router(password_router, dependencies=[Depends(protect_mutations)])
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 
@@ -73,6 +76,11 @@ async def security_headers(request: Request, call_next):
         policy += "; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     headers["Content-Security-Policy"] = policy
     return response
+
+
+@app.exception_handler(SearchLimitExceeded)
+async def search_limit(request: Request, exc: SearchLimitExceeded) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": "Vault exceeds the search limit"})
 
 
 @app.exception_handler(InvalidEnvelope)

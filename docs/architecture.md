@@ -32,6 +32,14 @@ Reveal requires an explicit POST with a valid session, origin and CSRF token. Th
 
 Partial updates merge only supplied fields and re-encrypt the affected envelope with a fresh nonce. Changing metadata preserves the encrypted password. Changing only the password preserves the encrypted metadata. The update and deletion statements both match the owner and record IDs. Deletion requires no decryption and can remove a corrupted record.
 
+## Private search and password tools
+
+Search and category discovery reuse the owner-filtered query and defer the password column. The service retrieves at most 1,001 records to detect whether the vault exceeds the 1,000-record search limit. It decrypts eligible metadata in memory, applies Unicode case folding, filters, then paginates. This avoids storing a plaintext search index. The cost grows with the owner's vault size, so a larger vault requires a different search design.
+
+The generator uses [Python secrets](https://docs.python.org/3/library/secrets.html) to sample from the enabled character groups. It discards candidates that omit a required group. This gives each valid string of a given length the same probability. A minimum of eight characters accommodates all four groups. The default length is 20.
+
+The local [zxcvbn estimator](https://pypi.org/project/zxcvbn/) identifies common words, sequences and repetitions to estimate guessability. It returns more detail internally, including the original password, so CloudVault sends only a score and a fixed label. The 72-character analysis limit follows the Python package's performance guidance. The generator uses the same maximum so every generated value can be analysed. The estimate depends on the available dictionaries and patterns. It cannot establish whether a password has been reused, disclosed or compromised. [Estimator design](https://github.com/dropbox/zxcvbn)
+
 ## Account authentication and sessions
 
 The [authentication sequence](diagrams/authentication.png) and [editable source](diagrams/authentication.puml) show registration, login, current-account lookup and logout. Registration validates and casefolds the email and inserts the account in one transaction. SQLite ignores a duplicate email without replacing the password. Both outcomes return the same 202 response. Passwords are hashed with Argon2id using a fresh salt, 19 MiB of memory, two iterations and parallelism of one. These settings follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).

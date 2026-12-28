@@ -144,3 +144,22 @@ The tests compared both encrypted fields before and after edits. A metadata-only
 Altered authentication tags and swapped password envelopes produced a generic 500 with no plaintext. Missing sessions returned 401. Invalid CSRF tokens and foreign origins returned 403. Sensitive responses carried `Cache-Control: no-store`. Account B retained its record after account A deleted its own.
 
 The full suite passed **105 tests**, including 15 new lifecycle cases. The 32 credential tests passed separately. Ruff lint, formatting and dependency checks passed.
+
+## Checkpoint 8 — Search, categories and password tools
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, Uvicorn, zxcvbn 4.5.0 and disposable SQLite data
+- **Report sections:** 3.1.1 for the endpoints, 3.1.2 for the search and generation algorithms, 3.1.4 for verification
+
+The [redacted HTTP trace](local/search-password-tools.txt) records the two-account search results, generator checks and strength scores. The [API guide](../api.md) documents the limits and input formats.
+
+| Check | Observed result |
+|---|---|
+| Combined filters and isolation | Each account found its own record by case-insensitive title and category. Searches for the other account's title and for password-only text returned no results. Each category list contained only the owner's category. |
+| Search behaviour | Unicode case folding, category deduplication, empty results and pagination after filtering passed. Corrupt foreign metadata did not affect the owner's search. A reduced test limit verified 409 without partial results. |
+| Generator properties | All 15 non-empty character-group combinations passed at lengths 8, 20 and 72. All 45 checks verified length, allowed characters and representation of every enabled group. |
+| Strength analysis | The common word and repeated-character fixtures scored 0. The fictional passphrase scored 4. The response contained only the score and label. |
+| Private inputs | Generated and submitted passwords were absent from captured logs. Strength input stayed in the POST body. Neither tool created a vault record. |
+| Regression | The 53 credential and password-tool tests passed separately. The full suite passed **126 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
+
+The first HTTP verification used a substring comparison that matched the word password in the endpoint name. Checking for an empty URL query and verifying the exact response fields resolved the false positive. The automated tests also checked a distinct fictional sentinel against the complete request URL and captured logs.

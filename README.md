@@ -62,6 +62,8 @@ Repeat `GET /me` after logout to verify the 401 response. Sessions expire after 
 
 Set `CLOUDVAULT_KEY_PATH` before starting the server to create or read credentials. Use an existing private 32-byte file outside the repository. See [key management](docs/key-management.md) and the [credential API examples](docs/api.md). The local account API can run without a key, but the credential endpoints return 503 until a key is configured.
 
+The [API guide](docs/api.md) also covers private search, category filtering, password generation and local strength analysis. Use a fresh CSRF token after login for each protected operation. The password tools work independently of vault storage.
+
 ## Verify the foundation
 
 ```powershell

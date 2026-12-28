@@ -7,8 +7,20 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, defer
 
 from app.models import Credential
-from app.schemas import CredentialCreate, CredentialMetadata, CredentialUpdate, CredentialView
+from app.schemas import (
+    CredentialCreate,
+    CredentialMetadata,
+    CredentialSearch,
+    CredentialUpdate,
+    CredentialView,
+)
 from app.security.encryption import InvalidEnvelope, VaultCipher, VaultField
+
+SEARCH_LIMIT = 1000
+
+
+class SearchLimitExceeded(ValueError):
+    """The owner's vault exceeds the supported in-memory search size."""
 
 
 def _encrypt_metadata(
@@ -77,16 +89,48 @@ def _view(cipher: VaultCipher, record: Credential) -> CredentialView:
     return CredentialView(id=record.id, created_at=record.created_at, **metadata.model_dump())
 
 
+def _ordered_metadata(owner_id: UUID):
+    return _metadata_query(owner_id).order_by(Credential.created_at.desc(), Credential.id.desc())
+
+
 def list_credentials(
     db: Session, cipher: VaultCipher, owner_id: UUID, limit: int, offset: int
 ) -> list[CredentialView]:
-    query = (
-        _metadata_query(owner_id)
-        .order_by(Credential.created_at.desc(), Credential.id.desc())
-        .limit(limit)
-        .offset(offset)
-    )
+    query = _ordered_metadata(owner_id).limit(limit).offset(offset)
     return [_view(cipher, record) for record in db.scalars(query)]
+
+
+def searchable_credentials(
+    db: Session, cipher: VaultCipher, owner_id: UUID
+) -> list[CredentialView]:
+    # Check the bound before decrypting or returning a misleading partial result.
+    records = db.scalars(_ordered_metadata(owner_id).limit(SEARCH_LIMIT + 1)).all()
+    if len(records) > SEARCH_LIMIT:
+        raise SearchLimitExceeded
+    return [_view(cipher, record) for record in records]
+
+
+def search_credentials(
+    db: Session, cipher: VaultCipher, owner_id: UUID, filters: CredentialSearch
+) -> list[CredentialView]:
+    query = filters.query.strip().casefold()
+    category = filters.category.casefold() if filters.category else None
+    results = []
+    for view in searchable_credentials(db, cipher, owner_id):
+        if category and (view.category or "").casefold() != category:
+            continue
+        fields = (view.title, view.username, str(view.url or ""), view.category or "")
+        if any(query in field.casefold() for field in fields):
+            results.append(view)
+    return results[filters.offset : filters.offset + filters.limit]
+
+
+def list_categories(db: Session, cipher: VaultCipher, owner_id: UUID) -> list[str]:
+    categories = {}
+    for view in searchable_credentials(db, cipher, owner_id):
+        if view.category:
+            categories.setdefault(view.category.casefold(), view.category)
+    return sorted(categories.values(), key=str.casefold)
 
 
 def get_credential(

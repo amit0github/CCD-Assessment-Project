@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.main import app
 from app.models import Credential
 from app.security.encryption import VaultCipher, VaultField
+from app.services import credentials
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/credentials"
@@ -341,3 +342,91 @@ async def test_password_swapped_between_records_fails_authentication(owner, save
     result = await owner.post(f"{saved}/reveal")
     assert result.status_code == 500
     assert "password" not in result.json()
+
+
+async def test_search_matches_only_metadata_and_combines_filters(owner):
+    first = (await owner.post(BASE, json={**ITEM, "title": "Straße portal"})).json()
+    await owner.post(BASE, json={**ITEM, "category": "Other"})
+    for query in (" STRASSE ", "VAULT-DEMO", "EXAMPLE.COM", "DEMO CATEGORY"):
+        result = await owner.post(
+            f"{BASE}/search", json={"query": query, "category": "demo CATEGORY"}
+        )
+        assert result.status_code == 200
+        assert result.json() == [first]
+        assert result.headers["cache-control"] == "no-store"
+        assert "password" not in result.text
+    for filters in (
+        {"query": "secret 🔑"},
+        {"query": "unmatched"},
+        {"category": "demo"},
+        {"query": "strasse", "category": "Other"},
+    ):
+        assert (await owner.post(f"{BASE}/search", json=filters)).json() == []
+
+
+async def test_categories_deduplicate_and_filter_before_pagination(owner):
+    for category in ("Work", "work", "Personal", None):
+        assert (await owner.post(BASE, json={**ITEM, "category": category})).status_code == 201
+    categories = (await owner.get(f"{BASE}/categories")).json()
+    assert [name.casefold() for name in categories] == ["personal", "work"]
+    expected = [
+        row for row in (await owner.get(BASE)).json() if (row["category"] or "").lower() == "work"
+    ]
+    pages = []
+    for offset in range(3):
+        result = await owner.post(
+            f"{BASE}/search", json={"category": "WORK", "limit": 1, "offset": offset}
+        )
+        pages.extend(result.json())
+    assert pages == expected
+
+
+async def test_search_is_owner_scoped_even_with_corrupt_foreign_metadata(owner, database):
+    await owner.post(BASE, json=ITEM)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as other:
+        other_id = await sign_in(other, "other@example.com")
+        assert (await other.get(f"{BASE}/categories")).json() == []
+        assert (await other.post(f"{BASE}/search", json={})).json() == []
+        await other.post(BASE, json={**ITEM, "title": "Private", "category": "Other"})
+        with Session(database) as db:
+            foreign = db.scalars(select(Credential).where(Credential.owner_id == other_id)).one()
+            foreign.encrypted_metadata = b"invalid"
+            db.commit()
+        assert (await owner.post(f"{BASE}/search", json={"query": "Private"})).json() == []
+        assert (await owner.get(f"{BASE}/categories")).json() == [ITEM["category"]]
+
+
+async def test_search_limit_never_silently_truncates(owner, monkeypatch):
+    monkeypatch.setattr(credentials, "SEARCH_LIMIT", 1)
+    await owner.post(BASE, json=ITEM)
+    assert (await owner.post(f"{BASE}/search", json={})).status_code == 200
+    await owner.post(BASE, json=ITEM)
+    assert (await owner.post(f"{BASE}/search", json={})).status_code == 409
+    assert (await owner.get(f"{BASE}/categories")).status_code == 409
+    assert len((await owner.get(BASE)).json()) == 2
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {"query": "a" * 257},
+        {"category": "  "},
+        {"limit": 101},
+        {"offset": -1},
+        {"owner_id": "other"},
+    ],
+)
+async def test_invalid_search_parameters(owner, filters):
+    assert (await owner.post(f"{BASE}/search", json=filters)).status_code == 422
+
+
+async def test_search_requires_session_and_csrf(client, database):
+    client.headers["Origin"] = "http://test"
+    client.headers["X-CSRF-Token"] = (await client.get(f"{AUTH}/csrf")).json()["csrf_token"]
+    assert (await client.post(f"{BASE}/search", json={})).status_code == 401
+    assert (await client.get(f"{BASE}/categories")).status_code == 401
+    await sign_in(client, "owner@example.com")
+    del client.headers["X-CSRF-Token"]
+    assert (await client.post(f"{BASE}/search", json={})).status_code == 403

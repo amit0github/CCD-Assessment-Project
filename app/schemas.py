@@ -63,3 +63,11 @@ class CredentialView(CredentialMetadata):
 
 class PasswordReveal(BaseModel):
     password: str
+
+
+class CredentialSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(default="", max_length=256)
+    category: Label | None = None
+    limit: int = Field(default=50, ge=1, le=100, strict=True)
+    offset: int = Field(default=0, ge=0, le=2**63 - 1, strict=True)

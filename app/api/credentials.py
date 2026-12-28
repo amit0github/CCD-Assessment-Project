@@ -4,7 +4,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.database import Database
-from app.schemas import CredentialCreate, CredentialUpdate, CredentialView, PasswordReveal
+from app.schemas import (
+    CredentialCreate,
+    CredentialSearch,
+    CredentialUpdate,
+    CredentialView,
+    PasswordReveal,
+)
 from app.security.encryption import VaultCipher
 from app.security.sessions import CurrentUser
 from app.services import credentials
@@ -40,6 +46,20 @@ def listing(
 ) -> list[CredentialView]:
     """Return a page of personal credential metadata, newest first."""
     return credentials.list_credentials(db, cipher, user.id, limit, offset)
+
+
+@router.post("/search")
+def search(
+    filters: CredentialSearch, db: Database, user: CurrentUser, cipher: Cipher
+) -> list[CredentialView]:
+    """Match personal metadata and optionally restrict results to an exact category."""
+    return credentials.search_credentials(db, cipher, user.id, filters)
+
+
+@router.get("/categories")
+def categories(db: Database, user: CurrentUser, cipher: Cipher) -> list[str]:
+    """List the signed-in user's distinct category names."""
+    return credentials.list_categories(db, cipher, user.id)
 
 
 @router.get("/{record_id}")
