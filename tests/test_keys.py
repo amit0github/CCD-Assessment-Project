@@ -67,6 +67,8 @@ def test_private_service_owned_key_permissions_pass(mode):
 
 @pytest.mark.anyio
 async def test_startup_loads_configured_key_and_clears_state(tmp_path, monkeypatch, anyio_backend):
+    monkeypatch.setenv("CLOUDVAULT_DB_PATH", str(tmp_path / "vault.sqlite3"))
+    monkeypatch.setenv("CLOUDVAULT_DOCUMENT_DIR", str(tmp_path / "objects"))
     path = tmp_path / "vault.key"
     path.write_bytes(AESGCM.generate_key(bit_length=256))
     path.chmod(0o600)

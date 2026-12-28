@@ -312,3 +312,31 @@ The desktop and mobile tests generated two images and a one-page PDF. For each f
 - The workflows passed at 1280 × 800 and 390 × 844. A 120-character filename fit at 320 × 640 without horizontal overflow. Browser storage remained empty and Chromium reported no page errors.
 
 The account and credential browser checks passed again with the shared pagination and confirmation controls. The full suite passed **196 tests** with warnings treated as errors, including a new check for document controls and local assets.
+
+## Checkpoint 15 — Local end-to-end verification
+
+On 28 December 2026, a fresh local clone of `f339e6f` received the staged checkpoint 15 files through `git checkout-index`. The test used a new Python 3.12.14 environment on Windows, the hashed Python lockfile and a clean npm install from the browser lockfile. AWS metadata lookup was disabled and the test used empty AWS configuration and credentials paths. The temporary clone was removed after verification.
+
+| Check | Result | Requirements |
+|---|---|---|
+| Python regression suite | **200 passed** in 39.37 seconds with warnings treated as errors. Four new tests cover ownership, session separation and schema disclosure. | S01–S04, O02 |
+| Code and dependency checks | Ruff lint passed, all 44 Python files passed formatting and pip found no broken requirements. Git excluded the sample key, database, environment, AWS credentials, browser dependencies and raw log paths. | S04, O02 |
+| [Chromium workflow](../../tests/browser/workflow.cjs) | Playwright 1.62.1 and Chromium 151.0.7922.34 completed both 1280 × 844 and 390 × 844 journeys. | F01–F08 |
+| [Two-account API regression](../../tests/test_workflows.py) | Each user saw only their records in lists, categories and search. All six foreign record operations returned 404 in both directions. The owner retained access to the original credential and document. A foreign CSRF token returned 403. Logout revoked only the selected session. | F03–F05, F07, S02 |
+| [Browser runner](../../tests/browser/run.py) | The runner verified that access logs omitted the synthetic password, search text and filename markers. The object directory was empty after deletion. The runner removed its temporary key, database and fixtures. | S04, O02 |
+
+The browser opened the health page and local API documentation, registered and signed in, generated and edited a credential, searched and revealed it, then checked masking after navigation. A malformed PNG was rejected. JPEG, PNG and PDF downloads matched the source files byte for byte. A second user saw empty lists. The owner returned, cancelled and then confirmed deletion, signed out and was redirected on a protected request.
+
+The full suite also exercised [session expiry and CSRF](../../tests/test_session_security.py), [ciphertext tampering](../../tests/test_encryption.py), [upload limits and recovery](../../tests/test_documents.py) and [stubbed storage failures](../../tests/test_storage.py). These results support report sections 3.1.1–3.1.4. Live AWS checks for S05 and O01 remain scheduled.
+
+### Disclosure review and fixes
+
+The first targeted run passed two tests and failed two. The optional update password's `writeOnly` marker was inside the string branch of `anyOf`. The test now checks that branch. The production application disabled OpenAPI but retained the default documentation URL setting. The configuration now explicitly disables all three URLs. Direct requests for the schema, Swagger UI, its OAuth redirect and ReDoc returned 404 in the production profile. The homepage omitted the documentation link. The local schema exposed the intended API models and omitted stored hashes, token digests, ciphertext fields and key configuration.
+
+### Dependency review
+
+The initial Python audit reported two distinct advisories. Updating `cryptography` from 49.0.0 to 50.0.2 cleared PYSEC-2026-3552. CloudVault uses AES-GCM rather than the affected PKCS#7 decryption functions. [Python Packaging Advisory Database](https://github.com/pypa/advisory-database/blob/main/vulns/cryptography/PYSEC-2026-3552.yaml)
+
+The second lockfile audit reported **one remaining finding** for Pillow 13.0.0, CVE-2026-137940. The maintainer lists 13.1.0 as patched. The Python 3.12 package index offered 13.0.0 as its latest release during this check. The [upload validator](../../app/services/file_validation.py) restricts image decoding to JPEG and PNG and does not call the affected ImageMath operators. This limits exposure in the current application. Recheck availability and rerun the suite before deployment. [Pillow advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+
+`npm audit` reported zero vulnerabilities for the browser test packages. The [GitHub Actions workflow](../../.github/workflows/verify.yml) is ready for the approved push. Hosted CI results are pending.

@@ -6,6 +6,26 @@ Run the database migration and configure a disposable key outside the repository
 
 Use a signed-in browser session. Obtain a new token from `GET /api/v1/auth/csrf` after login. For each POST, PATCH or DELETE request, send it in `X-CSRF-Token` with the session cookie and an exact trusted origin. A same-origin browser sends the cookie and origin automatically. API responses use `Cache-Control: no-store`.
 
+## Two-account example
+
+Use two separate browser profiles for Alice and Bob. Keep each profile's cookies and CSRF token separate. Register and sign in with the following JSON body at `POST /api/v1/auth/register` and `POST /api/v1/auth/login`. For Bob, change the email to `bob@example.com`.
+
+```json
+{"email":"alice@example.com","password":"Example password 42!"}
+```
+
+Registration returns 202. Login returns 200 and rotates the session. Refresh the token with `GET /api/v1/auth/csrf` before the next write. As Alice, create a credential using the example below and upload a sample PNG. Use the returned IDs in the following requests. The [two-user regression](../tests/test_workflows.py) checks both directions.
+
+| Request | Alice | Bob using Alice's IDs |
+|---|---|---|
+| `GET /api/v1/credentials/{record_id}` | 200 with metadata | 404 |
+| `POST /api/v1/credentials/{record_id}/reveal` | 200 with password | 404 |
+| `PATCH /api/v1/credentials/{record_id}` with `{"title":"New portal"}` | 200 with updated metadata | 404 |
+| `GET /api/v1/documents/{document_id}/download` | 200 with attachment | 404 |
+| `DELETE /api/v1/credentials/{record_id}` or `DELETE /api/v1/documents/{document_id}` | 204 after removal | 404 |
+
+Try Bob's requests before Alice deletes the records. With a valid session but a token from the other profile, a write returns 403 before the ownership check. After `POST /api/v1/auth/logout`, the signed-out profile receives 401 from `GET /api/v1/auth/me`.
+
 ## Create a credential
 
 `POST /api/v1/credentials` accepts a JSON body. The following OpenAPI-compatible example uses only fictional values.

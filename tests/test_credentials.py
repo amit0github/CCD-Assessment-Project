@@ -10,6 +10,7 @@ from app.main import app
 from app.models import Credential
 from app.security.encryption import VaultCipher, VaultField
 from app.services import credentials
+from tests.helpers import sign_in
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/credentials"
@@ -21,19 +22,6 @@ ITEM = {
     "category": "Demo category",
     "password": "  Fictional secret 🔑  ",
 }
-
-
-async def sign_in(client, email):
-    client.headers["Origin"] = "http://test"
-    token = await client.get(f"{AUTH}/csrf")
-    client.headers["X-CSRF-Token"] = token.json()["csrf_token"]
-    account = {"email": email, "password": "Fictional login password"}
-    assert (await client.post(f"{AUTH}/register", json=account)).status_code == 202
-    login = await client.post(f"{AUTH}/login", json=account)
-    assert login.status_code == 200
-    token = await client.get(f"{AUTH}/csrf")
-    client.headers["X-CSRF-Token"] = token.json()["csrf_token"]
-    return UUID(login.json()["id"])
 
 
 @pytest.fixture

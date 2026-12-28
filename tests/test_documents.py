@@ -21,6 +21,7 @@ from app.schemas import DocumentMetadata
 from app.security.encryption import VaultCipher, VaultField
 from app.services.file_validation import MAX_FILE_BYTES
 from app.storage.local import LocalStorage
+from tests.helpers import sign_in
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/documents"
@@ -39,18 +40,6 @@ def pdf_bytes(pages=1):
     buffer = BytesIO()
     writer.write(buffer)
     return buffer.getvalue()
-
-
-async def sign_in(client, email):
-    client.headers["Origin"] = "http://test"
-    account = {"email": email, "password": "Fictional login password"}
-    token = await client.get("/api/v1/auth/csrf")
-    client.headers["X-CSRF-Token"] = token.json()["csrf_token"]
-    assert (await client.post("/api/v1/auth/register", json=account)).status_code == 202
-    session = await client.post("/api/v1/auth/login", json=account)
-    assert session.status_code == 200
-    token = await client.get("/api/v1/auth/csrf")
-    client.headers["X-CSRF-Token"] = token.json()["csrf_token"]
 
 
 @pytest.fixture

@@ -58,7 +58,14 @@ if docs_url:
         lifespan=lifespan,
     )
 else:
-    app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
+    app = FastAPI(
+        title="CloudVault API",
+        version="0.1.0",
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
 app.include_router(auth_router, dependencies=[Depends(protect_mutations)])
 app.include_router(credentials_router, dependencies=[Depends(protect_mutations)])
 app.include_router(documents_router, dependencies=[Depends(protect_mutations)])

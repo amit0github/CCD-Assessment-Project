@@ -1,0 +1,10 @@
+{
+  "name": "cloudvault-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "python run.py"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

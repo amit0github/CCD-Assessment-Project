@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Credential
+from tests.helpers import sign_in
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/passwords"
@@ -20,14 +21,7 @@ GROUPS = {
 
 @pytest.fixture
 async def signed_in(client, database):
-    client.headers["Origin"] = "http://test"
-    csrf = await client.get("/api/v1/auth/csrf")
-    client.headers["X-CSRF-Token"] = csrf.json()["csrf_token"]
-    account = {"email": "owner@example.com", "password": "Fictional login password"}
-    assert (await client.post("/api/v1/auth/register", json=account)).status_code == 202
-    assert (await client.post("/api/v1/auth/login", json=account)).status_code == 200
-    csrf = await client.get("/api/v1/auth/csrf")
-    client.headers["X-CSRF-Token"] = csrf.json()["csrf_token"]
+    await sign_in(client, "owner@example.com")
     return client
 
 

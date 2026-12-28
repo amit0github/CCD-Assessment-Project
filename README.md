@@ -86,16 +86,32 @@ Use a fictional JPEG, PNG or PDF up to 5 MiB with the [document API](docs/api.md
 
 Use the returned document ID to download or delete the file. Supply a fresh UUIDv4 in `Idempotency-Key` for each new upload and reuse it only when retrying that upload. See the [offline recovery procedure](docs/management.md) for interrupted operations.
 
-## Verify the foundation
+## Verify CloudVault locally
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q -W error
 .\.venv\Scripts\python.exe -m ruff check app tests migrations
 .\.venv\Scripts\python.exe -m ruff format --check app tests migrations
 .\.venv\Scripts\python.exe -m pip check
 ```
 
 The development lock includes runtime and testing dependencies. To regenerate it after an intentional dependency change, run the uv command recorded at the top of [requirements.lock](requirements.lock) and repeat the checks in a clean environment.
+
+### Browser verification
+
+Install Node.js 24 and use the Python environment from the local setup. Run these commands from the repository root. The browser tool has its own lockfile under [tests/browser](tests/browser).
+
+```powershell
+Push-Location tests/browser
+npm.cmd ci --ignore-scripts
+npx.cmd --no-install playwright install --only-shell chromium
+Pop-Location
+.\.venv\Scripts\python.exe tests/browser/run.py
+```
+
+On Linux or macOS use `npm` and `npx` without the `.cmd` suffix and run `.venv/bin/python tests/browser/run.py`. On a clean Linux runner add `--with-deps` to the browser installation command. The test starts its own loopback server, creates a temporary database, key and sample files, and removes them after the run. It needs no AWS credentials or running CloudVault instance.
+
+The [verification workflow](.github/workflows/verify.yml) runs Python checks and the Chromium journey on pushes and pull requests targeting `main`. The [local evidence](docs/evidence/index.md#checkpoint-15--local-end-to-end-verification) records the test results and dependency review.
 
 ## Project documentation
 
