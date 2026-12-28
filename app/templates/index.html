@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Service status | CloudVault</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/status.js" defer></script>
+</head>
+<body>
+    <header>
+        <div class="brand"><span class="lock" aria-hidden="true"></span>CloudVault</div>
+        {% if docs_url %}
+        <a href="{{ docs_url }}">API documentation <span aria-hidden="true">↗</span></a>
+        {% endif %}
+    </header>
+    <main>
+        <section aria-labelledby="heading">
+            <div class="details">
+                <h1 id="heading">Service status</h1>
+                <p id="status" role="status">Checking the API…</p>
+                <dl>
+                    <div><dt>Endpoint</dt><dd><code>GET /health</code></dd></div>
+                    <div><dt>Response</dt><dd id="response">—</dd></div>
+                </dl>
+                <button type="button" id="retry">Check again</button>
+                <noscript>Enable JavaScript to check the service from this page.</noscript>
+            </div>
+            <div class="illustration" aria-hidden="true">
+                <div class="dial"><span class="lock"></span></div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

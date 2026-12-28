@@ -1,0 +1,39 @@
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets/
+
+# Local state, exports and unsanitised evidence
+*.db*
+*.sqlite*
+*.log
+data/
+uploads/
+backups/
+downloads/
+docs/evidence/raw/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

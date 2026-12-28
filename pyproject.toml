@@ -1,0 +1,26 @@
+[project]
+name = "cloudvault"
+version = "0.1.0"
+description = "Educational cloud vault service and browser client"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "fastapi-offline>=1.7.7,<2",
+    "jinja2>=3.1.6,<4",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

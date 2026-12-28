@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecase {
+    BackgroundColor #F3F6FB
+    BorderColor #294EC5
+    FontColor #142342
+}
+title CloudVault use cases
+actor Visitor
+actor "Signed-in user" as User
+actor "Service operator" as Operator
+
+rectangle CloudVault {
+    usecase "Check service status" as Health
+    usecase "Register an account" as Register
+    usecase "Sign in" as Login
+    usecase "Manage personal credentials" as Credentials
+    usecase "Reveal or copy a password" as Reveal
+    usecase "Search and filter entries" as Search
+    usecase "Generate and assess passwords" as Tools
+    usecase "Upload, download or delete\npersonal documents" as Documents
+    usecase "Sign out" as Logout
+    usecase "Monitor and recover service" as Manage
+}
+
+Visitor -- Health
+Visitor -- Register
+Visitor -- Login
+User -- Credentials
+User -- Reveal
+User -- Search
+User -- Tools
+User -- Documents
+User -- Logout
+Manage -- Operator
+@enduml
