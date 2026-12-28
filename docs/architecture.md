@@ -22,6 +22,14 @@ Version 1 stores a one-byte version, a fresh 12-byte random nonce, ciphertext an
 
 The four field types cover credential metadata, credential passwords, document metadata and document content. Each encryption adds 29 bytes. The version identifies the format. The [key management guide](key-management.md) describes the separate recovery process. Service-level authorisation and document storage remain later checkpoints.
 
+## Account authentication and sessions
+
+The [authentication sequence](diagrams/authentication.png) and [editable source](diagrams/authentication.puml) show the four account routes. Registration validates and casefolds the email and inserts the account in one transaction. SQLite ignores a duplicate email without replacing the password. Both outcomes return the same 202 response. Passwords are hashed with Argon2id using a fresh salt, 19 MiB of memory, two iterations and parallelism of one. These settings follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
+Login releases the read transaction before verifying the password. An unknown email triggers verification against a dummy hash to keep the work comparable. Both failure cases return the same 401 response. Successful login replaces the presented session in a single transaction. The browser receives a random token generated from 32 bytes. SQLite stores its SHA-256 digest, owner and expiry. Other browsers retain independent sessions.
+
+The cookie uses HttpOnly and SameSite=Lax, with Secure on HTTPS and in production. The server checks an eight-hour absolute expiry when resolving the account. Logout deletes the matching session and clears the cookie. Account responses expose only the UUID and email. The next checkpoint adds idle expiry, origin checks, CSRF protection and login limits. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
 ## Proposed deployment
 
 ```mermaid

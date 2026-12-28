@@ -3,11 +3,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi_offline import FastAPIOffline
 
+from app.api.auth import router as auth_router
+from app.database import make_engine
 from app.security.keys import load_cipher
 
 APP_DIR = Path(__file__).resolve().parent
@@ -18,10 +21,14 @@ if environment not in {"local", "production"}:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    application.state.vault_cipher = load_cipher(production=environment == "production")
+    application.state.production = environment == "production"
+    application.state.vault_cipher = load_cipher(production=application.state.production)
+    application.state.engine = make_engine()
     try:
         yield
     finally:
+        application.state.engine.dispose()
+        del application.state.engine
         del application.state.vault_cipher
 
 
@@ -36,8 +43,15 @@ if docs_url:
     )
 else:
     app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
+app.include_router(auth_router)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Validation details can contain the original password or other private input.
+    return JSONResponse(status_code=422, content={"detail": "Invalid request"})
 
 
 @app.get("/health", summary="Check service availability")

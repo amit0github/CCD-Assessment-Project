@@ -1,0 +1,13 @@
+Local Uvicorn HTTP requests under /api/v1/auth
+GET /me 401 no session
+POST /register 202 new registration
+POST /register 202 duplicate registration
+POST /login 401 incorrect password
+POST /login 401 unknown email
+POST /login 200 valid login
+GET /me 200 current account
+POST /login 200 session rotation
+GET /me 401 replayed first cookie
+POST /logout 204 revoked current session
+GET /me 401 replayed logout cookie
+SQLite: 1 account, Argon2id hash verified, 0 remaining sessions

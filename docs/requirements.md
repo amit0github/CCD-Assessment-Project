@@ -4,7 +4,7 @@ The project targets an original browser client and REST service for a personal v
 
 ## Functional requirements
 
-The checkpoint numbers identify when each requirement is scheduled. Only the foundation is implemented at this stage.
+The checkpoint numbers identify when each requirement is scheduled. The current implementation covers the foundation and account API. The browser account screens and additional session controls are scheduled separately.
 
 | ID | Requirement | Acceptance check | Checkpoints |
 |---|---|---|---|

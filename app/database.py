@@ -1,9 +1,13 @@
 """SQLite connection settings shared by the application and Alembic."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Annotated
 
+from fastapi import Depends, Request
 from sqlalchemy import URL, Engine, create_engine, event
+from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,3 +32,11 @@ def make_engine(path: Path | None = None) -> Engine:
         connection.exec_driver_sql("BEGIN")
 
     return engine
+
+
+def get_database(request: Request) -> Iterator[Session]:
+    with Session(request.app.state.engine) as session:
+        yield session
+
+
+Database = Annotated[Session, Depends(get_database)]

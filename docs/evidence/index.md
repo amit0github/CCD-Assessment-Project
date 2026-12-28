@@ -65,3 +65,22 @@ The [sequence diagram](../diagrams/encryption.png) shows the planned service cal
 | Regression | [Test output](local/encryption-tests.txt) records 41 passing tests with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
 
 The Windows sandbox denied hard-link creation. The hard-link, ownership and POSIX permission checks used simulated file metadata. Verify the actual Linux service account and filesystem permissions during deployment. No real credentials or cloud resources were used.
+
+## Checkpoint 4 — Account registration and sessions
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, argon2-cffi 25.1.0, Uvicorn and a disposable SQLite database migrated to revision `0001`
+- **Report sections:** 3.1.1 for account operations, 3.1.2 for hash verification and session rotation, 3.1.4 for local results
+
+The [authentication diagram](../diagrams/authentication.png) shows the request sequence. The [sanitised HTTP trace](local/auth-http.txt) records actual loopback requests through Uvicorn. The trace excludes credentials, hashes and cookie values.
+
+| Check | Observed result |
+|---|---|
+| Registration | New and duplicate requests returned 202. One account remained. The original password still verified after an attempted duplicate with a different password. |
+| Hash verification | Stored hashes identified Argon2id. Two accounts with identical passwords had different hashes, and both verified successfully. |
+| Login | Unknown email and wrong password returned the same 401 response with no session cookie. Valid login returned only an ID and email. |
+| Session lifecycle | The stored digest matched the SHA-256 digest of the cookie. A second login invalidated the first cookie. Logout returned 204, removed the session and rejected a replay with 401. |
+| Isolation and expiry | Two clients resolved separate accounts. Logging out one left the other active. Expired sessions returned 401. |
+| Regression | `python -m pytest -q -W error` passed all 53 tests. Ruff lint and formatting passed. The dependency check reported no broken requirements. |
+
+The HTTPS cookie behaviour was checked with an in-process HTTPS request. The loopback demonstration used HTTP. TLS deployment, idle expiry, CSRF protection and login throttling remain future work.

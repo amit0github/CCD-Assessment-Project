@@ -1,0 +1,31 @@
+@startuml
+title CloudVault account and session lifecycle
+hide footbox
+actor "Browser client" as Client
+participant "Accounts API" as API
+participant "Argon2id" as Hash
+database "SQLite" as DB
+Client -> API: POST /register with email and password
+API -> Hash: Hash password with a fresh salt
+Hash --> API: Encoded hash
+API -> DB: Insert unless email already exists
+API --> Client: 202 Registration request processed
+Client -> API: POST /login with email and password
+API -> DB: Look up account
+DB --> API: Account or no match
+API -> Hash: Verify against stored or dummy hash
+alt Valid account and password
+    API -> API: Generate random token and SHA-256 digest
+    API -> DB: Revoke previous digest and save new session
+    API --> Client: 200 Account and HttpOnly cookie
+    Client -> API: GET /me with cookie
+    API -> DB: Match digest and check expiry
+    DB --> API: Current account
+    API --> Client: 200 ID and email
+    Client -> API: POST /logout with cookie
+    API -> DB: Delete matching session
+    API --> Client: 204 Clear cookie
+else Unknown email or wrong password
+    API --> Client: 401 Invalid email or password
+end
+@enduml

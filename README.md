@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema and authenticated encryption. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema, authenticated encryption and an account API. Use fictional data throughout development.
 
 ## Run locally
 
@@ -16,11 +16,11 @@ On Linux or macOS, use `python3.12` to create the environment and `.venv/bin/pyt
 
 Open [the local client](http://127.0.0.1:8000/). The page requests [GET /health](http://127.0.0.1:8000/health) and displays **API online** and **HTTP 200** for a successful response. Select **Check again** to repeat the request. The [interactive API documentation](http://127.0.0.1:8000/docs) and [OpenAPI schema](http://127.0.0.1:8000/openapi.json) are available locally. Stop the server with Ctrl+C.
 
-The health response is `{"status":"ok"}`. It confirms that the service responded. The planned database and S3 integrations have their own future verification steps.
+The health response is `{"status":"ok"}`. It confirms that the service responded. Initialise the database before using the account API.
 
 ## Configuration
 
-The application reads `CLOUDVAULT_ENV` from the process environment. The default is `local`. Setting it to `production` disables the documentation routes and their navigation link. The [configuration example](.env.example) lists the supported setting. In PowerShell, set it with `$env:CLOUDVAULT_ENV = "local"` before starting the server. No credentials are required for this checkpoint.
+The application reads `CLOUDVAULT_ENV` from the process environment. The default is `local`. Setting it to `production` disables the documentation routes and their navigation link. The [configuration example](.env.example) lists the supported setting. In PowerShell, set it with `$env:CLOUDVAULT_ENV = "local"` before starting the server.
 
 Production requires `CLOUDVAULT_KEY_PATH` to point to a service-owned 32-byte key file outside the repository on a POSIX host. Local health checks and tests require no configured key. See [vault key management](docs/key-management.md) before creating or restoring a key.
 
@@ -37,6 +37,19 @@ Run the migration from the repository root after installing the dependencies. Th
 The default file is `data/cloudvault.sqlite3`. Set `CLOUDVAULT_DB_PATH` to override it. Relative paths resolve from the repository root. The migration creates the parent directory if needed. The initial revision is `0001`. Alembic tracks the version, so repeating the upgrade preserves existing records.
 
 **Rollback removes the application tables and their data.** Use `python -m alembic downgrade base` only with a disposable database when testing this initial revision. The automated tests use isolated temporary files.
+
+## Try the account API locally
+
+After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and expand **Accounts**. Use **Try it out** with a fictional email and a password of 12–128 characters. Register and then log in with the same JSON fields, `email` and `password`. The browser sends the session cookie automatically on subsequent requests to the same origin.
+
+| Route under `/api/v1/auth` | Expected result |
+|---|---|
+| `POST /register` | 202 for a valid request, including duplicate addresses. An existing account keeps its password. |
+| `POST /login` | 200 with the account ID and email and a new session cookie. Unknown addresses and incorrect passwords both return 401. |
+| `GET /me` | 200 with the active account or 401 without a valid session. |
+| `POST /logout` | 204 with an empty body. The current session is revoked and the cookie cleared. |
+
+Repeat `GET /me` after logout to verify the 401 response. The account screens are scheduled for a later checkpoint. Keep this build on loopback while CSRF protection and login throttling are pending.
 
 ## Verify the foundation
 
@@ -56,4 +69,5 @@ The development lock includes runtime and testing dependencies. To regenerate it
 - [Use-case diagram](docs/diagrams/use-cases.png)
 - [Database relationship diagram](docs/diagrams/vault-schema.png)
 - [Encryption sequence](docs/diagrams/encryption.png) and [key management](docs/key-management.md)
+- [Account and session sequence](docs/diagrams/authentication.png)
 - [Report evidence and local test results](docs/evidence/index.md)
