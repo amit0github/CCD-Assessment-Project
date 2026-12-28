@@ -1,0 +1,27 @@
+Chromium and Uvicorn over loopback HTTP with a disposable SQLite database
+missing CSRF → 403
+invalid CSRF → 403
+valid registration → 202
+login → 200
+stale pre-login token → 403
+current account → 200
+valid logout → 204
+after logout → 401
+wrong password 1 → 401
+wrong password 2 → 401
+wrong password 3 → 401
+wrong password 4 → 401
+wrong password 5 → 401
+wrong password 6 → 429
+Redacted session header: cloudvault_session=[redacted]; HttpOnly; Max-Age=28800; Path=/; SameSite=strict
+
+In-process HTTPS request with production response settings enabled
+cloudvault_session=[redacted]; HttpOnly; Max-Age=28800; Path=/; SameSite=strict; Secure
+cloudvault_prelogin=[redacted]; expires=Mon, 28 Dec 2026 08:17:24 GMT; HttpOnly; Max-Age=0; Path=/; SameSite=strict; Secure
+strict-transport-security: max-age=31536000
+cache-control: no-store
+content-security-policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: same-origin
+permissions-policy: camera=(), microphone=(), geolocation=()

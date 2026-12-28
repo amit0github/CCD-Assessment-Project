@@ -18,6 +18,7 @@ def anyio_backend():
 async def client(monkeypatch, migration_config):
     monkeypatch.setenv("CLOUDVAULT_DB_PATH", str(migration_config.attributes["db_path"]))
     monkeypatch.delenv("CLOUDVAULT_KEY_PATH", raising=False)
+    monkeypatch.setenv("CLOUDVAULT_ORIGIN", "http://test")
     transport = httpx.ASGITransport(app=app)
     async with (
         app.router.lifespan_context(app),

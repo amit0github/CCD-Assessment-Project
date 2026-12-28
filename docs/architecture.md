@@ -28,7 +28,17 @@ The [authentication sequence](diagrams/authentication.png) and [editable source]
 
 Login releases the read transaction before verifying the password. An unknown email triggers verification against a dummy hash to keep the work comparable. Both failure cases return the same 401 response. Successful login replaces the presented session in a single transaction. The browser receives a random token generated from 32 bytes. SQLite stores its SHA-256 digest, owner and expiry. Other browsers retain independent sessions.
 
-The cookie uses HttpOnly and SameSite=Lax, with Secure on HTTPS and in production. The server checks an eight-hour absolute expiry when resolving the account. Logout deletes the matching session and clears the cookie. Account responses expose only the UUID and email. The next checkpoint adds idle expiry, origin checks, CSRF protection and login limits. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+The cookie uses HttpOnly and SameSite=Strict, with Secure on HTTPS and in production. The server checks the eight-hour absolute expiry and a 15-minute idle window in the same database update that records activity. A successful request refreshes the idle window only. Logout deletes the matching session and clears the cookie. Account responses expose only the UUID and email. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+## Request protection
+
+Account writes require an exact trusted origin. The server checks `Origin` first and uses the origin of `Referer` if the first header is absent. It rejects missing or foreign origins and cross-site requests. Production requires a configured HTTPS origin so the public address is independent of the reverse proxy's internal address.
+
+The CSRF endpoint returns an HMAC-SHA256 token derived from the current HttpOnly session cookie. Before login it uses a separate random pre-login cookie with a ten-minute lifetime. The client sends the proof in `X-CSRF-Token`. The server compares it in constant time. Login rotates the session and clears the pre-login cookie. Clients must refresh the token after each login or logout. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+The login limiter reserves capacity before password verification and releases successful attempts. Five failed attempts within 60 seconds from one client IP trigger a 429 response with `Retry-After` on the next attempt. The counters are local to one process and reset on restart. Shared IP addresses can share a limit. The planned EC2 configuration uses one worker and must trust forwarding headers only from its own proxy. [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+
+API responses use `Cache-Control: no-store`. The application also sets a content security policy, frame and content-type protections, a referrer policy and restrictions on camera, microphone and geolocation. Production adds HSTS. The local Swagger page alone permits inline scripts and styles for its bootstrap. Validation errors return a generic message without the submitted fields. [OWASP HTTP headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
 
 ## Proposed deployment
 

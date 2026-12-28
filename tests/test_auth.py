@@ -15,8 +15,15 @@ BASE = "/api/v1/auth"
 ACCOUNT = {"email": "owner@example.com", "password": "Fictional password 42!"}
 
 
+async def refresh_token(client):
+    response = await client.get(f"{BASE}/csrf")
+    client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
+
+
 @pytest.fixture
-def auth_client(database, client):
+async def auth_client(database, client):
+    client.headers["Origin"] = "http://test"
+    await refresh_token(client)
     return client
 
 
@@ -72,7 +79,7 @@ async def test_login_and_current_account_use_digest_only(auth_client, database):
     cookie = response.cookies[COOKIE_NAME]
     assert cookie not in response.text
     assert "httponly" in response.headers["set-cookie"].lower()
-    assert "samesite=lax" in response.headers["set-cookie"].lower()
+    assert "samesite=strict" in response.headers["set-cookie"].lower()
     with DBSession(database) as db:
         session = db.scalars(select(Session)).one()
         assert session.token_digest == sha256(cookie.encode()).digest()
@@ -85,7 +92,9 @@ async def test_login_and_current_account_use_digest_only(auth_client, database):
 async def test_login_rotates_and_logout_revokes_server_session(auth_client, database):
     await auth_client.post(f"{BASE}/register", json=ACCOUNT)
     first = await auth_client.post(f"{BASE}/login", json=ACCOUNT)
+    await refresh_token(auth_client)
     second = await auth_client.post(f"{BASE}/login", json=ACCOUNT)
+    await refresh_token(auth_client)
     old_token, new_token = first.cookies[COOKIE_NAME], second.cookies[COOKIE_NAME]
     assert old_token != new_token
     async with httpx.AsyncClient(
@@ -126,8 +135,10 @@ async def test_invalid_registration_does_not_echo_inputs(auth_client, payload):
     assert result.json() == {"detail": "Invalid request"}
 
 
-async def test_https_session_cookie_is_secure(auth_client):
+async def test_https_session_cookie_is_secure(auth_client, monkeypatch):
     await auth_client.post(f"{BASE}/register", json=ACCOUNT)
+    monkeypatch.setattr(app.state, "origin", "https://test")
+    auth_client.headers["Origin"] = "https://test"
     response = await auth_client.post(f"https://test{BASE}/login", json=ACCOUNT)
     assert "secure" in response.headers["set-cookie"].lower()
     assert (await auth_client.get(f"https://test{BASE}/me")).status_code == 200
@@ -139,9 +150,12 @@ async def test_independent_browser_sessions_and_logout(auth_client):
     await auth_client.post(f"{BASE}/register", json=ACCOUNT)
     await auth_client.post(f"{BASE}/register", json=other)
     await auth_client.post(f"{BASE}/login", json=ACCOUNT)
+    await refresh_token(auth_client)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as second:
+        second.headers["Origin"] = "http://test"
+        await refresh_token(second)
         await second.post(f"{BASE}/login", json=other)
         assert (await auth_client.get(f"{BASE}/me")).json()["email"] == ACCOUNT["email"]
         assert (await second.get(f"{BASE}/me")).json()["email"] == other["email"]

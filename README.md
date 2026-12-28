@@ -24,6 +24,8 @@ The application reads `CLOUDVAULT_ENV` from the process environment. The default
 
 Production requires `CLOUDVAULT_KEY_PATH` to point to a service-owned 32-byte key file outside the repository on a POSIX host. Local health checks and tests require no configured key. See [vault key management](docs/key-management.md) before creating or restoring a key.
 
+Set `CLOUDVAULT_ORIGIN` in production to the exact public HTTPS origin, including any non-default port and omitting the trailing slash. Local development defaults to the current loopback origin. Use the same hostname and port throughout an account flow.
+
 ## Initialise the database
 
 Run the migration from the repository root after installing the dependencies. The status page runs independently of the database.
@@ -40,16 +42,21 @@ The default file is `data/cloudvault.sqlite3`. Set `CLOUDVAULT_DB_PATH` to overr
 
 ## Try the account API locally
 
-After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and expand **Accounts**. Use **Try it out** with a fictional email and a password of 12–128 characters. Register and then log in with the same JSON fields, `email` and `password`. The browser sends the session cookie automatically on subsequent requests to the same origin.
+After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and expand **Accounts**. Use **Try it out** with a fictional email and a password of 12–128 characters. Register and then log in with the same JSON fields, `email` and `password`.
+
+1. Execute `GET /api/v1/auth/csrf` and copy the returned `csrf_token` into the `X-CSRF-Token` field for each POST. The browser sends the corresponding HttpOnly cookie automatically.
+2. After login, fetch a fresh token before logout. Login rotates the session and invalidates the pre-login token. After logout, fetch another token before registering or logging in again.
+3. For a non-browser client, retain the cookie jar and send the exact `Origin` on every POST. Keep token values out of URLs, logs and evidence.
 
 | Route under `/api/v1/auth` | Expected result |
 |---|---|
+| `GET /csrf` | 200 with a token bound to the current browser cookie. |
 | `POST /register` | 202 for a valid request, including duplicate addresses. An existing account keeps its password. |
 | `POST /login` | 200 with the account ID and email and a new session cookie. Unknown addresses and incorrect passwords both return 401. |
 | `GET /me` | 200 with the active account or 401 without a valid session. |
 | `POST /logout` | 204 with an empty body. The current session is revoked and the cookie cleared. |
 
-Repeat `GET /me` after logout to verify the 401 response. The account screens are scheduled for a later checkpoint. Keep this build on loopback while CSRF protection and login throttling are pending.
+Repeat `GET /me` after logout to verify the 401 response. Sessions expire after 15 minutes of inactivity or eight hours from login. A missing or invalid CSRF token or an untrusted origin returns 403. After five failed logins from the same client IP within 60 seconds, the next attempt returns 429 with a `Retry-After` header. The account screens are scheduled for a later checkpoint.
 
 ## Verify the foundation
 

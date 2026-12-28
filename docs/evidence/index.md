@@ -84,3 +84,22 @@ The [authentication diagram](../diagrams/authentication.png) shows the request s
 | Regression | `python -m pytest -q -W error` passed all 53 tests. Ruff lint and formatting passed. The dependency check reported no broken requirements. |
 
 The HTTPS cookie behaviour was checked with an in-process HTTPS request. The loopback demonstration used HTTP. TLS deployment, idle expiry, CSRF protection and login throttling remain future work.
+
+## Checkpoint 5 — Session and request protection
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, Chromium and local Uvicorn with disposable SQLite data
+- **Report sections:** 3.1.2 for security decisions and 3.1.4 for local tests
+
+The [redacted security trace](local/session-security.txt) records actual Chromium requests and cookie attributes. The production response settings were tested separately with an in-process HTTPS request. This verifies response headers independently of the later TLS deployment.
+
+| Negative test | Observed result |
+|---|---|
+| Missing, invalid or another browser’s CSRF token | 403. A pre-login token also failed after login. The refreshed token allowed logout. |
+| Foreign origin, wrong scheme or port, missing origin and referrer, malformed referrer or cross-site request | 403. A same-origin referrer worked when the origin header was absent. |
+| 15 minutes idle or eight hours since login | 401 at both boundaries. Activity within the idle window preserved the session without extending the absolute deadline. |
+| Five failed logins from one address | Five 401 responses followed by 429. The simulated clock showed `Retry-After` decreasing from 60 to 1 second. Login succeeded when the window elapsed. A separate client address retained access. |
+| Fictional sentinel password in malformed and failed login requests | The sentinel was absent from the response bodies and captured application logs. |
+| Production response policy | The session cookie carried Secure, HttpOnly and SameSite=Strict. HSTS, no-store and the other security headers were present. |
+
+The first boundary test exposed different clock sources for session creation and expiry. Initialising all timestamps from the same login time corrected the failure. The full suite passed **73 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. The local status page and Swagger UI also loaded in Chromium.

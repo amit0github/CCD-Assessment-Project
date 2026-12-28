@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert
 
 from app.database import Database
 from app.models import User
+from app.security.csrf import PRELOGIN_COOKIE, issue_token
 from app.security.passwords import hash_password, verify_password
 from app.security.sessions import (
     COOKIE_NAME,
@@ -18,6 +19,7 @@ from app.security.sessions import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Accounts"])
+router.get("/csrf")(issue_token)
 
 
 class Login(BaseModel):
@@ -56,8 +58,10 @@ def login(
     stored_hash = user.password_hash if user else None
     # Release the SQLite read transaction before the expensive password check.
     db.rollback()
-    if not verify_password(data.password.get_secret_value(), stored_hash) or account is None:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+    address = request.client.host if request.client else "unknown"
+    with request.app.state.login_limiter.attempt(address):
+        if not verify_password(data.password.get_secret_value(), stored_hash) or account is None:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
 
     new_token = rotate_session(db, account.id, token)
     response.set_cookie(
@@ -66,15 +70,19 @@ def login(
         max_age=SESSION_SECONDS,
         httponly=True,
         secure=request.app.state.production or request.url.scheme == "https",
-        samesite="lax",
+        samesite="strict",
     )
-    response.headers["Cache-Control"] = "no-store"
+    response.delete_cookie(
+        PRELOGIN_COOKIE,
+        httponly=True,
+        samesite="strict",
+        secure=request.app.state.production or request.url.scheme == "https",
+    )
     return account
 
 
 @router.get("/me")
-def me(user: CurrentUser, response: Response) -> Account:
-    response.headers["Cache-Control"] = "no-store"
+def me(user: CurrentUser) -> Account:
     return Account.model_validate(user)
 
 
@@ -87,6 +95,6 @@ def logout(db: Database, request: Request, token: SessionCookie = None) -> Respo
         COOKIE_NAME,
         httponly=True,
         secure=request.app.state.production or request.url.scheme == "https",
-        samesite="lax",
+        samesite="strict",
     )
     return response

@@ -2,7 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -11,7 +11,9 @@ from fastapi_offline import FastAPIOffline
 
 from app.api.auth import router as auth_router
 from app.database import make_engine
+from app.security.csrf import configured_origin, protect_mutations
 from app.security.keys import load_cipher
+from app.security.login_limits import LoginLimiter
 
 APP_DIR = Path(__file__).resolve().parent
 environment = os.getenv("CLOUDVAULT_ENV", "local")
@@ -23,6 +25,8 @@ if environment not in {"local", "production"}:
 async def lifespan(application: FastAPI):
     application.state.production = environment == "production"
     application.state.vault_cipher = load_cipher(production=application.state.production)
+    application.state.origin = configured_origin(application.state.production)
+    application.state.login_limiter = LoginLimiter()
     application.state.engine = make_engine()
     try:
         yield
@@ -43,9 +47,29 @@ if docs_url:
     )
 else:
     app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
-app.include_router(auth_router)
+app.include_router(auth_router, dependencies=[Depends(protect_mutations)])
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers["X-Content-Type-Options"] = "nosniff"
+    headers["X-Frame-Options"] = "DENY"
+    headers["Referrer-Policy"] = "same-origin"
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.path.startswith("/api/"):
+        headers["Cache-Control"] = "no-store"
+    if request.app.state.production:
+        headers["Strict-Transport-Security"] = "max-age=31536000"
+    policy = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    if request.url.path == docs_url:
+        # Swagger UI uses inline bootstrap code and styles in the local profile.
+        policy += "; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    headers["Content-Security-Policy"] = policy
+    return response
 
 
 @app.exception_handler(RequestValidationError)
