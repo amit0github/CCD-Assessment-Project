@@ -4,7 +4,7 @@ The project targets an original browser client and REST service for a personal v
 
 ## Functional requirements
 
-The checkpoint numbers identify when each requirement is scheduled. The current implementation covers the foundation, account API, session controls and credential creation, listing and detail retrieval. Browser account screens and the remaining credential operations are scheduled separately.
+The checkpoint numbers identify when each requirement is scheduled. The current implementation covers the foundation, account API, session controls and the credential lifecycle API. Search, password tools and browser controls are scheduled separately.
 
 | ID | Requirement | Acceptance check | Checkpoints |
 |---|---|---|---|

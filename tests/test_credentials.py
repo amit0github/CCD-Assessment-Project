@@ -181,7 +181,163 @@ async def test_corruption_never_returns_partial_metadata(owner, database):
 async def test_openapi_separates_input_from_output(client):
     schema = (await client.get("/openapi.json")).json()
     assert set(schema["paths"][BASE]) == {"get", "post"}
-    assert "get" in schema["paths"][f"{BASE}/{{record_id}}"]
+    assert set(schema["paths"][f"{BASE}/{{record_id}}"]) == {"get", "patch", "delete"}
+    assert set(schema["paths"][f"{BASE}/{{record_id}}/reveal"]) == {"post"}
     models = schema["components"]["schemas"]
     assert "password" in models["CredentialCreate"]["properties"]
+    assert "password" in models["CredentialUpdate"]["properties"]
     assert "password" not in models["CredentialView"]["properties"]
+    assert set(models["PasswordReveal"]["properties"]) == {"password"}
+
+
+@pytest.fixture
+async def saved(owner):
+    result = await owner.post(BASE, json=ITEM)
+    assert result.status_code == 201
+    return f"{BASE}/{result.json()['id']}"
+
+
+async def test_explicit_reveal_preserves_password_and_disables_caching(owner, saved, caplog):
+    assert (await owner.get(f"{saved}/reveal")).status_code == 405
+    result = await owner.post(f"{saved}/reveal")
+    assert result.status_code == 200
+    assert result.json() == {"password": ITEM["password"]}
+    assert result.headers["cache-control"] == "no-store"
+    assert ITEM["password"] not in caplog.text
+
+
+async def test_partial_edits_reencrypt_only_changed_fields(owner, saved, database):
+    def envelopes():
+        with Session(database) as db:
+            record = db.scalars(select(Credential)).one()
+            return record.encrypted_metadata, record.encrypted_password
+
+    before = (await owner.get(saved)).json()
+    metadata, password = envelopes()
+    changed = await owner.patch(saved, json={"title": "Updated title"})
+    assert changed.status_code == 200
+    assert changed.json() == {**before, "title": "Updated title"}
+    assert changed.headers["cache-control"] == "no-store"
+    updated_metadata, unchanged_password = envelopes()
+    assert updated_metadata != metadata and unchanged_password == password
+    assert (await owner.post(f"{saved}/reveal")).json() == {"password": ITEM["password"]}
+
+    replacement = "  New fictional secret 🔒  "
+    changed = await owner.patch(saved, json={"password": replacement})
+    assert changed.status_code == 200
+    assert changed.json() == {**before, "title": "Updated title"}
+    unchanged_metadata, updated_password = envelopes()
+    assert unchanged_metadata == updated_metadata and updated_password != password
+    assert (await owner.post(f"{saved}/reveal")).json() == {"password": replacement}
+    assert (await owner.get(saved)).json() == changed.json()
+
+
+async def test_mixed_update_clears_optional_fields(owner, saved):
+    result = await owner.patch(
+        saved,
+        json={"url": None, "category": None, "username": "new-user", "password": "new-secret"},
+    )
+    assert result.status_code == 200
+    assert result.json()["url"] is None and result.json()["category"] is None
+    assert result.json()["username"] == "new-user"
+    assert result.json()["title"] == ITEM["title"]
+    assert "password" not in result.json()
+    assert (await owner.post(f"{saved}/reveal")).json() == {"password": "new-secret"}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"title": None},
+        {"username": None},
+        {"password": None},
+        {"password": ""},
+        {"owner_id": str(uuid4())},
+        {"title": "New title", "url": "javascript:alert(1)"},
+    ],
+)
+async def test_invalid_update_preserves_original(owner, saved, changes):
+    before = (await owner.get(saved)).json()
+    response = await owner.patch(saved, json=changes)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid request"}
+    assert (await owner.get(saved)).json() == before
+    assert (await owner.post(f"{saved}/reveal")).json() == {"password": ITEM["password"]}
+
+
+async def test_deletion_removes_only_selected_record(owner, saved, database):
+    second = (await owner.post(BASE, json={**ITEM, "title": "Keep this"})).json()
+    deleted = await owner.delete(saved)
+    assert deleted.status_code == 204 and deleted.content == b""
+    assert deleted.headers["cache-control"] == "no-store"
+    assert (await owner.get(BASE)).json() == [second]
+    assert (await owner.get(saved)).status_code == 404
+    assert (await owner.post(f"{saved}/reveal")).status_code == 404
+    assert (await owner.patch(saved, json={"title": "Retry"})).status_code == 404
+    assert (await owner.delete(saved)).status_code == 404
+    with Session(database) as db:
+        assert str(db.scalars(select(Credential)).one().id) == second["id"]
+
+
+async def test_foreign_actions_are_hidden_and_leave_owner_data_intact(owner, saved):
+    before = (await owner.get(saved)).json()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as other:
+        await sign_in(other, "other@example.com")
+        for response in (
+            await other.post(f"{saved}/reveal"),
+            await other.patch(saved, json={"title": "Unauthorised", "password": "replacement"}),
+            await other.delete(saved),
+        ):
+            assert response.status_code == 404
+            assert response.json() == {"detail": "Credential not found"}
+            assert response.headers["cache-control"] == "no-store"
+    assert (await owner.get(saved)).json() == before
+    assert (await owner.post(f"{saved}/reveal")).json() == {"password": ITEM["password"]}
+
+
+async def test_lifecycle_requires_session_and_csrf(owner, saved):
+    for method, path, data in (
+        ("POST", f"{saved}/reveal", None),
+        ("PATCH", saved, {"title": "Rejected"}),
+        ("DELETE", saved, None),
+    ):
+        result = await owner.request(method, path, json=data, headers={"X-CSRF-Token": "invalid"})
+        assert result.status_code == 403
+        result = await owner.request(
+            method, path, json=data, headers={"Origin": "https://other.test"}
+        )
+        assert result.status_code == 403
+    await owner.post(f"{AUTH}/logout")
+    token = await owner.get(f"{AUTH}/csrf")
+    owner.headers["X-CSRF-Token"] = token.json()["csrf_token"]
+    assert (await owner.post(f"{saved}/reveal")).status_code == 401
+    assert (await owner.patch(saved, json={"title": "Rejected"})).status_code == 401
+    assert (await owner.delete(saved)).status_code == 401
+
+
+async def test_tampered_ciphertext_releases_no_password(owner, saved, database):
+    with Session(database) as db:
+        record = db.scalars(select(Credential)).one()
+        value = record.encrypted_password
+        record.encrypted_password = value[:-1] + bytes([value[-1] ^ 1])
+        db.commit()
+    response = await owner.post(f"{saved}/reveal")
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Vault data could not be read"}
+    assert response.headers["cache-control"] == "no-store"
+    assert (await owner.delete(saved)).status_code == 204
+
+
+async def test_password_swapped_between_records_fails_authentication(owner, saved, database):
+    second = (await owner.post(BASE, json={**ITEM, "password": "other secret"})).json()
+    with Session(database) as db:
+        first = db.get(Credential, UUID(saved.split("/")[-1]))
+        other = db.get(Credential, UUID(second["id"]))
+        first.encrypted_password = other.encrypted_password
+        db.commit()
+    result = await owner.post(f"{saved}/reveal")
+    assert result.status_code == 500
+    assert "password" not in result.json()

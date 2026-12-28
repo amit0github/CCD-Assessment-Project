@@ -11,16 +11,16 @@ from pydantic import (
     SecretStr,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Username = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
+Password = Annotated[SecretStr, Field(min_length=1, max_length=4096)]
 
 
-class CredentialMetadata(BaseModel):
+class CredentialFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    title: Label
-    username: Username
     url: HttpUrl | None = None
     category: Label | None = None
 
@@ -32,10 +32,34 @@ class CredentialMetadata(BaseModel):
         return url
 
 
+class CredentialMetadata(CredentialFields):
+    title: Label
+    username: Username
+
+
 class CredentialCreate(CredentialMetadata):
-    password: SecretStr = Field(min_length=1, max_length=4096)
+    password: Password
+
+
+class CredentialUpdate(CredentialFields):
+    title: Label | None = None
+    username: Username | None = None
+    password: Password | None = None
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "CredentialUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Provide at least one field to update")
+        for name in ("title", "username", "password"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError("Required fields cannot be cleared")
+        return self
 
 
 class CredentialView(CredentialMetadata):
     id: UUID
     created_at: int
+
+
+class PasswordReveal(BaseModel):
+    password: str

@@ -1,10 +1,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.database import Database
-from app.schemas import CredentialCreate, CredentialView
+from app.schemas import CredentialCreate, CredentialUpdate, CredentialView, PasswordReveal
 from app.security.encryption import VaultCipher
 from app.security.sessions import CurrentUser
 from app.services import credentials
@@ -49,3 +49,31 @@ def detail(record_id: UUID, db: Database, user: CurrentUser, cipher: Cipher) -> 
     if record is None:
         raise HTTPException(status_code=404, detail="Credential not found")
     return record
+
+
+@router.post("/{record_id}/reveal")
+def reveal(record_id: UUID, db: Database, user: CurrentUser, cipher: Cipher) -> PasswordReveal:
+    """Reveal the saved password for this credential only."""
+    password = credentials.reveal_password(db, cipher, user.id, record_id)
+    if password is None:
+        raise HTTPException(status_code=404, detail="Credential not found")
+    return PasswordReveal(password=password)
+
+
+@router.patch("/{record_id}")
+def edit(
+    record_id: UUID, changes: CredentialUpdate, db: Database, user: CurrentUser, cipher: Cipher
+) -> CredentialView:
+    """Update only the supplied fields. Use null to clear the URL or category."""
+    record = credentials.update_credential(db, cipher, user.id, record_id, changes)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Credential not found")
+    return record
+
+
+@router.delete("/{record_id}", status_code=204)
+def remove(record_id: UUID, db: Database, user: CurrentUser) -> Response:
+    """Delete the signed-in owner's credential without decrypting it."""
+    if not credentials.delete_credential(db, user.id, record_id):
+        raise HTTPException(status_code=404, detail="Credential not found")
+    return Response(status_code=204)

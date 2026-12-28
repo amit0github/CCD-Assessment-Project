@@ -3,12 +3,32 @@
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, defer
 
 from app.models import Credential
-from app.schemas import CredentialCreate, CredentialMetadata, CredentialView
+from app.schemas import CredentialCreate, CredentialMetadata, CredentialUpdate, CredentialView
 from app.security.encryption import InvalidEnvelope, VaultCipher, VaultField
+
+
+def _encrypt_metadata(
+    cipher: VaultCipher, owner_id: UUID, record_id: UUID, metadata: CredentialMetadata
+) -> bytes:
+    return cipher.encrypt(
+        metadata.model_dump_json().encode(),
+        owner_id=owner_id,
+        record_id=record_id,
+        field=VaultField.CREDENTIAL_METADATA,
+    )
+
+
+def _encrypt_password(cipher: VaultCipher, owner_id: UUID, record_id: UUID, password: str) -> bytes:
+    return cipher.encrypt(
+        password.encode(),
+        owner_id=owner_id,
+        record_id=record_id,
+        field=VaultField.CREDENTIAL_PASSWORD,
+    )
 
 
 def create_credential(
@@ -19,17 +39,9 @@ def create_credential(
     record = Credential(
         id=record_id,
         owner_id=owner_id,
-        encrypted_metadata=cipher.encrypt(
-            metadata.model_dump_json().encode(),
-            owner_id=owner_id,
-            record_id=record_id,
-            field=VaultField.CREDENTIAL_METADATA,
-        ),
-        encrypted_password=cipher.encrypt(
-            data.password.get_secret_value().encode(),
-            owner_id=owner_id,
-            record_id=record_id,
-            field=VaultField.CREDENTIAL_PASSWORD,
+        encrypted_metadata=_encrypt_metadata(cipher, owner_id, record_id, metadata),
+        encrypted_password=_encrypt_password(
+            cipher, owner_id, record_id, data.password.get_secret_value()
         ),
     )
     db.add(record)
@@ -47,7 +59,7 @@ def _metadata_query(owner_id: UUID):
     )
 
 
-def _view(cipher: VaultCipher, record: Credential) -> CredentialView:
+def _read_metadata(cipher: VaultCipher, record: Credential) -> CredentialMetadata:
     payload = cipher.decrypt(
         record.encrypted_metadata,
         owner_id=record.owner_id,
@@ -55,9 +67,13 @@ def _view(cipher: VaultCipher, record: Credential) -> CredentialView:
         field=VaultField.CREDENTIAL_METADATA,
     )
     try:
-        metadata = CredentialMetadata.model_validate_json(payload)
+        return CredentialMetadata.model_validate_json(payload)
     except ValidationError:
         raise InvalidEnvelope("Invalid credential metadata") from None
+
+
+def _view(cipher: VaultCipher, record: Credential) -> CredentialView:
+    metadata = _read_metadata(cipher, record)
     return CredentialView(id=record.id, created_at=record.created_at, **metadata.model_dump())
 
 
@@ -78,3 +94,57 @@ def get_credential(
 ) -> CredentialView | None:
     record = db.scalar(_metadata_query(owner_id).where(Credential.id == record_id))
     return _view(cipher, record) if record else None
+
+
+def reveal_password(
+    db: Session, cipher: VaultCipher, owner_id: UUID, record_id: UUID
+) -> str | None:
+    envelope = db.scalar(
+        select(Credential.encrypted_password).where(
+            Credential.owner_id == owner_id, Credential.id == record_id
+        )
+    )
+    if envelope is None:
+        return None
+    try:
+        return cipher.decrypt(
+            envelope, owner_id=owner_id, record_id=record_id, field=VaultField.CREDENTIAL_PASSWORD
+        ).decode()
+    except UnicodeDecodeError:
+        raise InvalidEnvelope("Invalid credential password") from None
+
+
+def update_credential(
+    db: Session, cipher: VaultCipher, owner_id: UUID, record_id: UUID, changes: CredentialUpdate
+) -> CredentialView | None:
+    record = db.scalar(_metadata_query(owner_id).where(Credential.id == record_id))
+    if record is None:
+        return None
+    metadata = _read_metadata(cipher, record)
+    fields = changes.model_dump(exclude_unset=True, exclude={"password"})
+    values = {}
+    if fields:
+        metadata = CredentialMetadata.model_validate({**metadata.model_dump(), **fields})
+        values["encrypted_metadata"] = _encrypt_metadata(cipher, owner_id, record_id, metadata)
+    if changes.password is not None:
+        values["encrypted_password"] = _encrypt_password(
+            cipher, owner_id, record_id, changes.password.get_secret_value()
+        )
+    db.execute(
+        update(Credential)
+        .where(Credential.owner_id == owner_id, Credential.id == record_id)
+        .values(**values)
+    )
+    view = CredentialView(id=record_id, created_at=record.created_at, **metadata.model_dump())
+    db.commit()
+    return view
+
+
+def delete_credential(db: Session, owner_id: UUID, record_id: UUID) -> bool:
+    deleted = db.scalar(
+        delete(Credential)
+        .where(Credential.owner_id == owner_id, Credential.id == record_id)
+        .returning(Credential.id)
+    )
+    db.commit()
+    return deleted is not None

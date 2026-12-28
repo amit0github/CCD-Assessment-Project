@@ -1,8 +1,8 @@
 @startuml
-title CloudVault credential encryption and retrieval
+title CloudVault credential encryption and protected reveal
 hide footbox
 actor "Authenticated user" as User
-participant "Vault service" as Service
+participant "Credential API and service" as Service
 participant "VaultCipher" as Cipher
 database "SQLite" as DB
 User -> Service: Save a credential
@@ -13,15 +13,21 @@ loop Metadata and password separately
     Cipher --> Service: Version, nonce, ciphertext and tag
 end
 Service -> DB: Store both encrypted fields
-User -> Service: Request password reveal
-Service -> DB: Look up owner and record IDs
-DB --> Service: Matching encrypted password
-Service -> Cipher: Envelope and expected context
-alt Valid authentication tag
-    Cipher --> Service: Plaintext bytes
-    Service --> User: Requested password
-else Invalid envelope or context
-    Cipher --> Service: InvalidEnvelope
-    Service --> User: Generic error
+User -> Service: POST /credentials/{id}/reveal
+Service -> Service: Check origin, CSRF token and active session
+Service -> DB: Select password by session owner and record UUID
+alt No matching record
+    DB --> Service: No match
+    Service --> User: 404 Credential not found
+else Matching record
+    DB --> Service: Encrypted password only
+    Service -> Cipher: Envelope and expected context
+    alt Valid authentication tag
+        Cipher --> Service: Plaintext bytes
+        Service --> User: 200 Password only, no-store
+    else Invalid envelope or context
+        Cipher --> Service: InvalidEnvelope
+        Service --> User: 500 Generic error, no plaintext
+    end
 end
 @enduml

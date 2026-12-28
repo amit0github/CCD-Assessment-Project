@@ -16,7 +16,7 @@ Credential metadata and passwords have separate binary columns. Documents have b
 
 ## Authenticated encryption
 
-The [encryption sequence](diagrams/encryption.png) and [editable source](diagrams/encryption.puml) show how the credential service uses the cipher and how the planned reveal operation will work. The service allocates the record UUID before encryption. It obtains the owner UUID from the authenticated session and uses the expected field type from the service operation.
+The [encryption sequence](diagrams/encryption.png) and [editable source](diagrams/encryption.puml) show how the credential service encrypts data and handles protected reveal. The service allocates the record UUID before encryption. It obtains the owner UUID from the authenticated session and uses the expected field type from the service operation.
 
 Version 1 stores a one-byte version, a fresh 12-byte random nonce, ciphertext and a 16-byte authentication tag. The [AES-GCM implementation](https://cryptography.io/en/latest/hazmat/primitives/aead/) authenticates the version, both fixed-width UUIDs and the field type as additional data. The service must supply that context independently when decrypting. This prevents a stored password from being moved to another owner, record or field and still decrypting successfully. The cipher only returns plaintext after authentication succeeds.
 
@@ -27,6 +27,10 @@ The four field types cover credential metadata, credential passwords, document m
 The [credential API](api.md) validates metadata separately from the password. It serialises the title, username, URL and category as JSON, encrypts that payload and the password with separate nonces, and commits both envelopes together. A missing key blocks the operation before storage.
 
 List and detail queries constrain the owner in SQL before decryption. The detail query also matches the record UUID. A foreign UUID and an absent UUID produce the same 404. SQLAlchemy defers the password column and blocks accidental lazy loading. The response schema contains only metadata, the record ID and the creation time. A corrupt metadata envelope fails the whole request without returning a partial list.
+
+Reveal requires an explicit POST with a valid session, origin and CSRF token. The service selects the encrypted password only when both owner and record IDs match. A failed authentication tag returns a generic error without plaintext. The response uses `Cache-Control: no-store`.
+
+Partial updates merge only supplied fields and re-encrypt the affected envelope with a fresh nonce. Changing metadata preserves the encrypted password. Changing only the password preserves the encrypted metadata. The update and deletion statements both match the owner and record IDs. Deletion requires no decryption and can remove a corrupted record.
 
 ## Account authentication and sessions
 

@@ -122,3 +122,25 @@ The [API examples](../api.md) show the request and response formats. The [redact
 | Regression | `python -m pytest -q -W error --tb=short` passed all 90 tests, including 17 new credential cases. Ruff lint, formatting and dependency checks passed. |
 
 The initial credential tests exposed a teardown conflict between the fixture and the application lifespan. The fixture now supplies a disposable cipher and leaves cleanup to the lifespan. The rerun completed without teardown errors.
+
+## Checkpoint 7 — Protected reveal, partial updates and deletion
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, Uvicorn, temporary key and disposable SQLite database
+- **Report sections:** 3.1.1 for the API contract, 3.1.2 for the reveal sequence and 3.1.4 for local results
+
+The [reveal sequence](../diagrams/encryption.png) shows the owner lookup and authentication branches. The [redacted HTTP trace](local/credential-lifecycle.txt) records the before-and-after checks with two accounts.
+
+| Operation | Owner result | Foreign account result |
+|---|---|---|
+| Create | 201 with metadata | The service derives the owner from the session. A supplied owner ID returns 422. |
+| List and detail | 200 with personal metadata | The list excludes other accounts. A foreign detail request returns 404. |
+| Reveal | 200 with the exact saved password | 404 without plaintext |
+| Partial update | 200 with the updated metadata | 404. The original record and password remained intact. |
+| Delete | 204 with an empty body. Further reads returned 404. | 404. The owner's record remained available. |
+
+The tests compared both encrypted fields before and after edits. A metadata-only edit retained the password envelope, and a password-only edit retained the metadata envelope. A mixed update cleared optional fields. Empty or invalid updates preserved the original record.
+
+Altered authentication tags and swapped password envelopes produced a generic 500 with no plaintext. Missing sessions returned 401. Invalid CSRF tokens and foreign origins returned 403. Sensitive responses carried `Cache-Control: no-store`. Account B retained its record after account A deleted its own.
+
+The full suite passed **105 tests**, including 15 new lifecycle cases. The 32 credential tests passed separately. Ruff lint, formatting and dependency checks passed.

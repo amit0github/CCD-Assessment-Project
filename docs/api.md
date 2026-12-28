@@ -4,7 +4,7 @@ Run the database migration and configure a disposable key outside the repository
 
 ## Authentication and request protection
 
-Use a signed-in browser session. Obtain a new token from `GET /api/v1/auth/csrf` after login. For the POST request, send it in `X-CSRF-Token` with the session cookie and an exact trusted origin. A same-origin browser sends the cookie and origin automatically. API responses use `Cache-Control: no-store`.
+Use a signed-in browser session. Obtain a new token from `GET /api/v1/auth/csrf` after login. For each POST, PATCH or DELETE request, send it in `X-CSRF-Token` with the session cookie and an exact trusted origin. A same-origin browser sends the cookie and origin automatically. API responses use `Cache-Control: no-store`.
 
 ## Create a credential
 
@@ -42,7 +42,27 @@ A successful creation returns `201 Created` with a `CredentialView`. The ID and 
 | `GET /api/v1/credentials?limit=50&offset=0` | 200 with a JSON array of the authenticated user's views. A new vault returns `[]`. The limit accepts 1–100 and the offset starts at zero. |
 | `GET /api/v1/credentials/{record_id}` | 200 with one view for the signed-in owner. Substitute the UUID returned when creating the credential. |
 
-Both routes return metadata only. The list is ordered by creation time descending, with the UUID as a tie-breaker. Password reveal, changes and deletion belong to the next checkpoint.
+Both routes return metadata only. The list is ordered by creation time descending, with the UUID as a tie-breaker.
+
+## Reveal, update and delete
+
+Use the UUID returned at creation. The [reveal sequence](diagrams/encryption.png) shows the ownership and authentication checks.
+
+| Request | Result |
+|---|---|
+| `POST /api/v1/credentials/{record_id}/reveal` | 200 with a single `password` field. No request body is required. Only call this endpoint on an explicit user action. |
+| `PATCH /api/v1/credentials/{record_id}` | 200 with the updated password-free `CredentialView`. The record ID and creation timestamp stay the same. |
+| `DELETE /api/v1/credentials/{record_id}` | 204 with an empty body. The server removes only the authenticated owner's matching record. A second deletion returns 404. |
+
+For a partial update, supply at least one field. Omitted fields retain their previous values. Use `null` to clear the optional URL or category. Title, username and password cannot be cleared. For example, this request changes the title and removes the category while retaining the password.
+
+```json
+{"title": "Updated portal", "category": null}
+```
+
+To replace only the password, send `{"password": "NewFictionalExample"}`. The response still contains metadata only. Deletion works without decrypting the stored data, so an owner can remove a damaged record.
+
+## Error responses
 
 | Status | Meaning |
 |---|---|
@@ -51,4 +71,4 @@ Both routes return metadata only. The list is ordered by creation time descendin
 | 404 | No record matches both the requested UUID and the authenticated owner. |
 | 422 | Invalid request fields, identifier or pagination. |
 | 503 | The vault encryption key is unavailable. |
-| 500 | Stored metadata failed authentication or validation. No partial list is returned. |
+| 500 | Stored data failed authentication or validation. No plaintext or partial list is returned. |
