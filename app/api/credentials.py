@@ -1,8 +1,8 @@
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
+from app.api.dependencies import Cipher
 from app.database import Database
 from app.schemas import (
     CredentialCreate,
@@ -11,21 +11,10 @@ from app.schemas import (
     CredentialView,
     PasswordReveal,
 )
-from app.security.encryption import VaultCipher
 from app.security.sessions import CurrentUser
 from app.services import credentials
 
 router = APIRouter(prefix="/api/v1/credentials", tags=["Credentials"])
-
-
-def get_cipher(request: Request) -> VaultCipher:
-    cipher = request.app.state.vault_cipher
-    if cipher is None:
-        raise HTTPException(status_code=503, detail="Vault encryption is unavailable")
-    return cipher
-
-
-Cipher = Annotated[VaultCipher, Depends(get_cipher)]
 
 
 @router.post("", status_code=201)

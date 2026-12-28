@@ -17,6 +17,9 @@ def anyio_backend():
 @pytest.fixture
 async def client(monkeypatch, migration_config):
     monkeypatch.setenv("CLOUDVAULT_DB_PATH", str(migration_config.attributes["db_path"]))
+    monkeypatch.setenv(
+        "CLOUDVAULT_DOCUMENT_DIR", str(migration_config.attributes["db_path"].parent / "objects")
+    )
     monkeypatch.delenv("CLOUDVAULT_KEY_PATH", raising=False)
     monkeypatch.setenv("CLOUDVAULT_ORIGIN", "http://test")
     transport = httpx.ASGITransport(app=app)

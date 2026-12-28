@@ -163,3 +163,20 @@ The [redacted HTTP trace](local/search-password-tools.txt) records the two-accou
 | Regression | The 53 credential and password-tool tests passed separately. The full suite passed **126 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
 
 The first HTTP verification used a substring comparison that matched the word password in the endpoint name. Checking for an empty URL query and verifying the exact response fields resolved the false positive. The automated tests also checked a distinct fictional sentinel against the complete request URL and captured logs.
+
+## Checkpoint 9 — Encrypted document uploads
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, Uvicorn, Pillow 13.0.0, pypdf 7.4.2, python-multipart 0.0.37 and disposable SQLite data
+- **Report sections:** 3.1.1 for the document API, 3.1.2 for validation and storage, 3.1.4 for testing
+
+The [redacted upload trace](local/document-upload.txt) records the live loopback requests and local object lengths. The test process decrypted the stored objects to compare the bytes. The download API is a later checkpoint.
+
+| Check | Observed result |
+|---|---|
+| Valid fixtures | JPEG, PNG and PDF returned 201. Separate tests accepted both JPEG extensions. |
+| File and request size | A PDF padded with trailing whitespace to exactly 5,242,880 bytes returned 201. One extra byte returned 413. A streamed request without a content length also returned 413 when the multipart bound was exceeded. |
+| Malformed input | Empty files, unsupported formats, invalid names, mismatched types, truncated images, malformed PDFs, excessive pages and oversized image dimensions returned 422. Invalid uploads left no record. |
+| Local encryption | Each object used a UUID name and contained 29 bytes of envelope overhead. Decryption reproduced the original bytes. Metadata and content had distinct nonces. The memory-only test detected no multipart rollover to disk. |
+| Ownership and failure handling | Each account listed two personal documents only. An interrupted write removed the partial file, returned 503 and left a hidden pending row. Damaged metadata returned a generic 500. |
+| Regression | All 33 document tests passed. The complete suite passed **159 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |

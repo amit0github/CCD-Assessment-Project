@@ -1,4 +1,4 @@
-# CloudVault credential API
+# CloudVault vault API
 
 Run the database migration and configure a disposable key outside the repository before testing with fictional data. See the [local setup](../README.md) and [key management guide](key-management.md). Open [Swagger UI](http://127.0.0.1:8000/docs) or the [OpenAPI schema](http://127.0.0.1:8000/openapi.json) while the local service is running.
 
@@ -85,14 +85,33 @@ Both endpoints require authentication, a trusted origin and a valid CSRF token. 
 
 The generator includes at least one character from each enabled group and excludes disabled groups. Symbols use Python's ASCII punctuation set. The strength estimator runs locally and assigns scores from 0 to 4 with the labels Very weak, Weak, Fair, Strong and Very strong. These are estimates based on recognisable patterns. See the [implementation decisions](architecture.md) for the limits.
 
+## Upload and list documents
+
+Use `POST /api/v1/documents` with `multipart/form-data` and a single file field named `file`. Supply the same session, origin and CSRF header as for credential writes. The browser should generate the multipart boundary. The local Swagger UI provides a file picker. Use a fictional document.
+
+| Extension | Part content type | Validation |
+|---|---|---|
+| `.jpg`, `.jpeg` | `image/jpeg` | JPEG signature, image verification and decoding |
+| `.png` | `image/png` | PNG signature, image verification and decoding |
+| `.pdf` | `application/pdf` | PDF header and ending, strict parsing and a consistent page count |
+
+The file limit is 5 MiB (5,242,880 bytes). The multipart request allows 16 KiB of additional overhead. Images must be single-frame and at most 16 million pixels. PDFs must be unencrypted and contain 1–100 pages. Display names must be printable, at most 120 characters and free of path separators, leading dots and reserved filename characters. The service uses a generated UUID for storage.
+
+The successful response is `201 Created` with the document ID, filename, content type, source size in bytes and creation timestamp. `GET /api/v1/documents` returns a 200 array of completed records for the current account, newest first. Pagination uses the same `limit` and `offset` bounds as credential listing. File bytes and object paths stay out of both responses.
+
+The current local adapter stores ciphertext only. Download, deletion and interrupted-upload recovery are scheduled for the next checkpoint. Production uploads require the planned S3 integration.
+
 ## Error responses
 
 | Status | Meaning |
 |---|---|
+| 400 | Invalid multipart structure, missing file or more than one file. |
 | 401 | Missing or expired authenticated session. |
 | 403 | Missing or invalid CSRF token or untrusted origin on a write. |
 | 404 | No record matches both the requested UUID and the authenticated owner. |
 | 409 | The vault exceeds the search and category scan limit. |
-| 422 | Invalid request fields, identifier or pagination. |
-| 503 | The vault encryption key is unavailable. |
+| 413 | The document or multipart request exceeds the size limit. |
+| 415 | The upload request is not multipart form data. |
+| 422 | Invalid request fields, identifier, pagination or document content. |
+| 503 | The vault encryption key or document storage is unavailable. |
 | 500 | Stored data failed authentication or validation. No plaintext or partial list is returned. |

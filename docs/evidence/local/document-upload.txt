@@ -1,0 +1,14 @@
+Local Uvicorn HTTP with two fictional accounts, temporary key and disposable SQLite data.
+Object names, owner IDs, cookie values, key material and document bytes withheld.
+The round trip was verified through the cipher in the test process.
+A image/png HTTP 201 source bytes 157 ciphertext bytes 186 round trip verified
+A image/jpeg HTTP 201 source bytes 677 ciphertext bytes 706 round trip verified
+B application/pdf HTTP 201 source bytes 431 ciphertext bytes 460 round trip verified
+B application/pdf HTTP 201 source bytes 5242880 ciphertext bytes 5242909 round trip verified
+empty HTTP 422
+mismatched type HTTP 422
+malformed PDF HTTP 422
+5 MiB plus one byte HTTP 413
+A GET /documents 200 2 own documents only
+B GET /documents 200 2 own documents only
+Four UUID-named ciphertext objects. No failed uploads visible.

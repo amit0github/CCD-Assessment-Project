@@ -40,6 +40,14 @@ The generator uses [Python secrets](https://docs.python.org/3/library/secrets.ht
 
 The local [zxcvbn estimator](https://pypi.org/project/zxcvbn/) identifies common words, sequences and repetitions to estimate guessability. It returns more detail internally, including the original password, so CloudVault sends only a score and a fixed label. The 72-character analysis limit follows the Python package's performance guidance. The generator uses the same maximum so every generated value can be analysed. The estimate depends on the available dictionaries and patterns. It cannot establish whether a password has been reused, disclosed or compromised. [Estimator design](https://github.com/dropbox/zxcvbn)
 
+## Document uploads and local storage
+
+The upload route checks the session, origin and CSRF token before it parses the body. It checks the declared size and counts streamed bytes, including requests without a content length. The multipart parser accepts one file and keeps the bounded request in memory. The application validates the extension, declared media type, signature and parsed structure before allocating a record. Structural checks do not establish that a document is malware-free. [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [Pillow image verification](https://pillow.readthedocs.io/en/stable/reference/Image.html) · [pypdf strict parsing](https://pypdf.readthedocs.io/en/stable/user/robustness.html)
+
+The filename, media type and source length form an encrypted metadata envelope in SQLite. The file bytes use a separate envelope and nonce. Both bind the owner UUID, document UUID, field type and version. The local object name is the UUID in hexadecimal. Exclusive file creation protects an existing object, and the adapter flushes the ciphertext before publishing the record.
+
+The database records `pending_upload` before the storage write. The service changes it to `ready` only after the write succeeds. Failed validation inserts no row. An interrupted write leaves an invisible pending record for future reconciliation. Listings select only ready rows belonging to the authenticated account and decrypt only metadata. Production disables the local adapter. S3 integration is scheduled for checkpoint 11.
+
 ## Account authentication and sessions
 
 The [authentication sequence](diagrams/authentication.png) and [editable source](diagrams/authentication.puml) show registration, login, current-account lookup and logout. Registration validates and casefolds the email and inserts the account in one transaction. SQLite ignores a duplicate email without replacing the password. Both outcomes return the same 202 response. Passwords are hashed with Argon2id using a fresh salt, 19 MiB of memory, two iterations and parallelism of one. These settings follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).

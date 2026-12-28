@@ -11,6 +11,7 @@ from fastapi_offline import FastAPIOffline
 
 from app.api.auth import router as auth_router
 from app.api.credentials import router as credentials_router
+from app.api.documents import router as documents_router
 from app.api.password_tools import router as password_router
 from app.database import make_engine
 from app.security.csrf import configured_origin, protect_mutations
@@ -18,6 +19,7 @@ from app.security.encryption import InvalidEnvelope
 from app.security.keys import load_cipher
 from app.security.login_limits import LoginLimiter
 from app.services.credentials import SearchLimitExceeded
+from app.storage.local import LocalStorage
 
 APP_DIR = Path(__file__).resolve().parent
 environment = os.getenv("CLOUDVAULT_ENV", "local")
@@ -32,6 +34,9 @@ async def lifespan(application: FastAPI):
     application.state.origin = configured_origin(application.state.production)
     application.state.login_limiter = LoginLimiter()
     application.state.engine = make_engine()
+    application.state.document_store = (
+        None if application.state.production else LocalStorage.configured()
+    )
     try:
         yield
     finally:
@@ -53,6 +58,7 @@ else:
     app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
 app.include_router(auth_router, dependencies=[Depends(protect_mutations)])
 app.include_router(credentials_router, dependencies=[Depends(protect_mutations)])
+app.include_router(documents_router, dependencies=[Depends(protect_mutations)])
 app.include_router(password_router, dependencies=[Depends(protect_mutations)])
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")

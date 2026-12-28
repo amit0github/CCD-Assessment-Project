@@ -64,6 +64,10 @@ Set `CLOUDVAULT_KEY_PATH` before starting the server to create or read credentia
 
 The [API guide](docs/api.md) also covers private search, category filtering, password generation and local strength analysis. Use a fresh CSRF token after login for each protected operation. The password tools work independently of vault storage.
 
+## Try document uploads
+
+Use a fictional JPEG, PNG or PDF up to 5 MiB with the [document API](docs/api.md). The upload requires a signed-in session, a fresh CSRF token and the same vault key used for credentials. The local adapter writes encrypted objects under `data/documents` by default. Set `CLOUDVAULT_DOCUMENT_DIR` to choose a private directory outside the web root. Keep local data and the recovery key separate.
+
 ## Verify the foundation
 
 ```powershell

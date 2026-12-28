@@ -71,3 +71,15 @@ class CredentialSearch(BaseModel):
     category: Label | None = None
     limit: int = Field(default=50, ge=1, le=100, strict=True)
     offset: int = Field(default=0, ge=0, le=2**63 - 1, strict=True)
+
+
+class DocumentMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    filename: str
+    content_type: str
+    size_bytes: int = Field(gt=0)
+
+
+class DocumentView(DocumentMetadata):
+    id: UUID
+    created_at: int
