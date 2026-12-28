@@ -10,8 +10,10 @@ from fastapi.templating import Jinja2Templates
 from fastapi_offline import FastAPIOffline
 
 from app.api.auth import router as auth_router
+from app.api.credentials import router as credentials_router
 from app.database import make_engine
 from app.security.csrf import configured_origin, protect_mutations
+from app.security.encryption import InvalidEnvelope
 from app.security.keys import load_cipher
 from app.security.login_limits import LoginLimiter
 
@@ -48,6 +50,7 @@ if docs_url:
 else:
     app = FastAPI(title="CloudVault API", version="0.1.0", openapi_url=None, lifespan=lifespan)
 app.include_router(auth_router, dependencies=[Depends(protect_mutations)])
+app.include_router(credentials_router, dependencies=[Depends(protect_mutations)])
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 
@@ -70,6 +73,11 @@ async def security_headers(request: Request, call_next):
         policy += "; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     headers["Content-Security-Policy"] = policy
     return response
+
+
+@app.exception_handler(InvalidEnvelope)
+async def invalid_vault_data(request: Request, exc: InvalidEnvelope) -> JSONResponse:
+    return JSONResponse(status_code=500, content={"detail": "Vault data could not be read"})
 
 
 @app.exception_handler(RequestValidationError)

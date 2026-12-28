@@ -103,3 +103,22 @@ The [redacted security trace](local/session-security.txt) records actual Chromiu
 | Production response policy | The session cookie carried Secure, HttpOnly and SameSite=Strict. HSTS, no-store and the other security headers were present. |
 
 The first boundary test exposed different clock sources for session creation and expiry. Initialising all timestamps from the same login time corrected the failure. The full suite passed **73 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. The local status page and Swagger UI also loaded in Chromium.
+
+## Checkpoint 6 — Encrypted personal credentials
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, Uvicorn, a temporary key file and disposable SQLite data
+- **Report sections:** 3.1.1 for the API, 3.1.2 for encryption and owner filtering, 3.1.4 for local tests
+
+The [API examples](../api.md) show the request and response formats. The [redacted two-account trace](local/credential-access.txt) records the OpenAPI fields, loopback HTTP results and the SQLite inspection without showing the secret values.
+
+| Check | Observed result |
+|---|---|
+| Creation and retrieval | Both accounts received 201 on creation and 200 for listing and detail. Each list contained exactly one personal record. No response included a password field. |
+| Ownership | Cross-account requests returned 404 in both directions. A missing UUID returned the same error. A client-supplied owner ID was rejected. |
+| Storage | Both records had separate binary metadata and password fields. None of the ten fictional credential values occurred in the SQLite file as plaintext. The test suite independently verified the two envelopes and exact password whitespace. |
+| Request protection | Anonymous requests returned 401. Invalid CSRF tokens and untrusted origins returned 403. Invalid fields and page bounds returned 422. Missing encryption configuration returned 503 without inserting data. |
+| Corruption | An unreadable password field did not affect metadata reads. Corrupt metadata returned a generic 500 with no partial records. |
+| Regression | `python -m pytest -q -W error --tb=short` passed all 90 tests, including 17 new credential cases. Ruff lint, formatting and dependency checks passed. |
+
+The initial credential tests exposed a teardown conflict between the fixture and the application lifespan. The fixture now supplies a disposable cipher and leaves cleanup to the lifespan. The rerun completed without teardown errors.

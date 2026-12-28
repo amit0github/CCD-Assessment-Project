@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema, authenticated encryption and an account API. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema, authenticated encryption and APIs for accounts and personal credentials. Use fictional data throughout development.
 
 ## Run locally
 
@@ -57,6 +57,10 @@ After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and 
 | `POST /logout` | 204 with an empty body. The current session is revoked and the cookie cleared. |
 
 Repeat `GET /me` after logout to verify the 401 response. Sessions expire after 15 minutes of inactivity or eight hours from login. A missing or invalid CSRF token or an untrusted origin returns 403. After five failed logins from the same client IP within 60 seconds, the next attempt returns 429 with a `Retry-After` header. The account screens are scheduled for a later checkpoint.
+
+## Try encrypted credentials
+
+Set `CLOUDVAULT_KEY_PATH` before starting the server to create or read credentials. Use an existing private 32-byte file outside the repository. See [key management](docs/key-management.md) and the [credential API examples](docs/api.md). The local account API can run without a key, but the credential endpoints return 503 until a key is configured.
 
 ## Verify the foundation
 

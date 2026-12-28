@@ -16,15 +16,21 @@ Credential metadata and passwords have separate binary columns. Documents have b
 
 ## Authenticated encryption
 
-The [encryption sequence](diagrams/encryption.png) and [editable source](diagrams/encryption.puml) show how the future service will use the implemented cipher. Allocate the record UUID before encryption. Obtain the owner UUID from the authenticated session and use the expected field type from the service operation.
+The [encryption sequence](diagrams/encryption.png) and [editable source](diagrams/encryption.puml) show how the credential service uses the cipher and how the planned reveal operation will work. The service allocates the record UUID before encryption. It obtains the owner UUID from the authenticated session and uses the expected field type from the service operation.
 
 Version 1 stores a one-byte version, a fresh 12-byte random nonce, ciphertext and a 16-byte authentication tag. The [AES-GCM implementation](https://cryptography.io/en/latest/hazmat/primitives/aead/) authenticates the version, both fixed-width UUIDs and the field type as additional data. The service must supply that context independently when decrypting. This prevents a stored password from being moved to another owner, record or field and still decrypting successfully. The cipher only returns plaintext after authentication succeeds.
 
-The four field types cover credential metadata, credential passwords, document metadata and document content. Each encryption adds 29 bytes. The version identifies the format. The [key management guide](key-management.md) describes the separate recovery process. Service-level authorisation and document storage remain later checkpoints.
+The four field types cover credential metadata, credential passwords, document metadata and document content. Each encryption adds 29 bytes. The version identifies the format. The [key management guide](key-management.md) describes the separate recovery process.
+
+## Personal credential access
+
+The [credential API](api.md) validates metadata separately from the password. It serialises the title, username, URL and category as JSON, encrypts that payload and the password with separate nonces, and commits both envelopes together. A missing key blocks the operation before storage.
+
+List and detail queries constrain the owner in SQL before decryption. The detail query also matches the record UUID. A foreign UUID and an absent UUID produce the same 404. SQLAlchemy defers the password column and blocks accidental lazy loading. The response schema contains only metadata, the record ID and the creation time. A corrupt metadata envelope fails the whole request without returning a partial list.
 
 ## Account authentication and sessions
 
-The [authentication sequence](diagrams/authentication.png) and [editable source](diagrams/authentication.puml) show the four account routes. Registration validates and casefolds the email and inserts the account in one transaction. SQLite ignores a duplicate email without replacing the password. Both outcomes return the same 202 response. Passwords are hashed with Argon2id using a fresh salt, 19 MiB of memory, two iterations and parallelism of one. These settings follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+The [authentication sequence](diagrams/authentication.png) and [editable source](diagrams/authentication.puml) show registration, login, current-account lookup and logout. Registration validates and casefolds the email and inserts the account in one transaction. SQLite ignores a duplicate email without replacing the password. Both outcomes return the same 202 response. Passwords are hashed with Argon2id using a fresh salt, 19 MiB of memory, two iterations and parallelism of one. These settings follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
 Login releases the read transaction before verifying the password. An unknown email triggers verification against a dummy hash to keep the work comparable. Both failure cases return the same 401 response. Successful login replaces the presented session in a single transaction. The browser receives a random token generated from 32 bytes. SQLite stores its SHA-256 digest, owner and expiry. Other browsers retain independent sessions.
 
@@ -32,7 +38,7 @@ The cookie uses HttpOnly and SameSite=Strict, with Secure on HTTPS and in produc
 
 ## Request protection
 
-Account writes require an exact trusted origin. The server checks `Origin` first and uses the origin of `Referer` if the first header is absent. It rejects missing or foreign origins and cross-site requests. Production requires a configured HTTPS origin so the public address is independent of the reverse proxy's internal address.
+Account and credential writes require an exact trusted origin. The server checks `Origin` first and uses the origin of `Referer` if the first header is absent. It rejects missing or foreign origins and cross-site requests. Production requires a configured HTTPS origin so the public address is independent of the reverse proxy's internal address.
 
 The CSRF endpoint returns an HMAC-SHA256 token derived from the current HttpOnly session cookie. Before login it uses a separate random pre-login cookie with a ten-minute lifetime. The client sends the proof in `X-CSRF-Token`. The server compares it in constant time. Login rotates the session and clears the pre-login cookie. Clients must refresh the token after each login or logout. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 
