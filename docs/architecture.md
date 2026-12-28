@@ -84,11 +84,17 @@ The account and vault pages use `Cache-Control: no-store`. Leaving the vault cle
 
 ### Credential controls
 
-The client requests 51 records and displays 50 per page. The extra result determines whether to offer a next page. Ordinary browsing uses GET. Searching sends the query and category in a POST body to keep them out of URLs. Category choices come from the owner's records. Saving or deleting refreshes the categories and returns to the first unfiltered page.
+Both vault lists request 51 records and display 50 per page. The extra result determines whether to offer a next page. Ordinary browsing uses GET. Searching sends the query and category in a POST body to keep them out of URLs. Category choices come from the owner's records. Saving or deleting a credential refreshes the categories and returns to the first unfiltered page.
 
 The editor compares metadata with the original record and sends only changed fields on PATCH. Clearing an optional value sends null. An empty password field preserves the saved password. Generation uses the password API. A 350 ms delay groups typing before the strength request, and a revision counter discards outdated responses.
 
 The client renders metadata through text nodes. Reveal retrieves one password on demand and enables the clipboard action. A new reveal masks the previous value. Navigation, a hidden tab or a 30-second timeout clears the displayed password. The client discards late responses after masking. The system clipboard has its own lifetime. The [browser checks](evidence/index.md#checkpoint-13--credential-management) cover these interactions.
+
+### Document controls
+
+The browser checks the selected file's size, extension and media type before sending it. The server validates the actual content. The client sends a single file as multipart form data and lets the browser set the boundary. It disables selection and submission while uploading. A UUIDv4 retry key stays in memory for that selection until success, a new selection or navigation. Retrying after a lost response can recover the completed upload without creating a duplicate.
+
+The download uses the same authenticated request handling as the vault lists. The client checks the returned size and media type against the listing, starts a named download and revokes the temporary object URL. Leaving the view clears the selection and cancels pending downloads. Both lists use a confirmation dialog that initially focuses Cancel and displays the item name as text. The [document evidence](evidence/index.md#checkpoint-14--document-management) records the local checks.
 
 ## Proposed deployment
 
@@ -111,7 +117,7 @@ flowchart LR
 | Server-side encryption | Argon2id hashes account passwords. AES-256-GCM protects recoverable vault data. The service can decrypt it, so compromise of the VM or master key could expose all users. Keep the key separate from the database and rehearse recovery with fictional data. |
 | HTTPS and monitoring | Use Nginx with a trusted certificate and renewal checks. Keep Uvicorn private. Use CloudWatch instance metrics and sanitised service logs to investigate failures. |
 
-The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser supports the health check, account access, vault navigation and credential management.
+The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser supports the health check, account access, vault navigation, credential management and document management.
 
 ## Provider comparison criteria
 

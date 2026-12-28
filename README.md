@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The browser client supports account access, credential management and document listing. FastAPI serves the client and REST API, with SQLite for account and vault records. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The browser client supports account access, credential management and private document uploads, downloads and deletion. FastAPI serves the client and REST API, with SQLite for account and vault records. Use fictional data throughout development.
 
 ## Run locally
 
@@ -51,8 +51,10 @@ Configure `CLOUDVAULT_KEY_PATH` before starting the server to load encrypted vau
 2. Use [Sign in](http://127.0.0.1:8000/login) to open the vault. Select **Add credential** and enter a title, username and password. The website and category are optional. The generator supports 8–72 characters and selectable character groups. Strength feedback is an estimate for passwords up to 72 characters.
 3. Search by title, username, website or category. Select a category to narrow the results, then select **Search**. Use **Clear** to return to the full list. Saving or deleting a record also resets the filters.
 4. Select **Reveal** to view a password and enable **Copy**. The password hides after 30 seconds, on navigation or when the tab becomes hidden. Clear the system clipboard separately after copying.
-5. Use **Edit** and leave the password blank to retain it. **Delete** requires confirmation. The **Documents** view lists recent filenames uploaded through the API.
-6. Select **Sign out** to end the current session. After expiry, opening a vault page prompts you to sign in again.
+5. Use **Edit** and leave the password blank to retain it. **Delete** requires confirmation.
+6. Open **Documents** and choose a JPEG, PNG or PDF up to 5 MiB. Check the type and size, then select **Upload**. If the connection fails, retry with the same selection. For an invalid file, choose a different file.
+7. Select **Download** to save a local copy. Select **Delete** and confirm to remove the vault copy. The browser saves downloads outside the vault.
+8. Select **Sign out** to end the current session. After expiry, opening a vault page prompts you to sign in again.
 
 ## Try the account API locally
 

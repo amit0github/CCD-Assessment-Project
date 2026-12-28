@@ -18,15 +18,22 @@
     {% if section == "credentials" %}
     {% include "credentials.html" %}
     {% else %}
-    <h1>Documents</h1>
+    {% include "documents.html" %}
     {% endif %}
     <ul id="records"></ul>
-    {% if section == "credentials" %}
     <div class="actions" id="pages" hidden>
         <button type="button" class="secondary" id="previous">Previous</button>
         <span id="page"></span>
         <button type="button" class="secondary" id="next">Next</button>
     </div>
-    {% endif %}
+    <dialog id="confirmation" aria-labelledby="delete-title" aria-describedby="delete-warning">
+        <h2 id="delete-title">Delete {{ "credential" if section == "credentials" else "document" }}?</h2>
+        <p id="delete-warning">Permanently delete <strong></strong>{% if section == "credentials" %} and its saved password{% endif %}?</p>
+        <p role="alert"></p>
+        <div class="actions">
+            <button type="button" class="secondary cancel" autofocus>Cancel</button>
+            <button type="button" id="confirm" class="danger">Delete {{ "credential" if section == "credentials" else "document" }}</button>
+        </div>
+    </dialog>
 </div>
 {% endblock %}

@@ -1,20 +1,18 @@
 import { api } from "./api.js";
+import { confirmation } from "./confirmation.js";
 import { credentialDialogs } from "./credential-dialogs.js";
+import { recordList } from "./record-list.js";
 
-const pageSize = 50;
 const template = document.querySelector("#credential");
 const filters = document.querySelector("#filters");
 const category = document.querySelector("#category");
 const suggestions = document.querySelector("#categories");
-const pages = document.querySelector("#pages");
-const previous = document.querySelector("#previous");
-const next = document.querySelector("#next");
 const add = document.querySelector("#add");
 
-export function credentialView({ records, notice, error, handleError }) {
-    let offset = 0;
-    let search = {};
-    let requestId = 0;
+export function credentialView(context) {
+    const { error, handleError } = context;
+    const list = recordList(context, card, mask);
+    const deletion = confirmation(context, refresh);
     let categoryRequest = 0;
     let active;
     const dialogs = credentialDialogs(refresh, handleError);
@@ -31,16 +29,13 @@ export function credentialView({ records, notice, error, handleError }) {
     }
 
     function clear() {
-        requestId++;
         categoryRequest++;
-        mask();
         dialogs.clear();
         filters.reset();
         category.length = 1;
         suggestions.replaceChildren();
-        records.replaceChildren();
-        notice.textContent = "";
-        error.textContent = "";
+        deletion.clear();
+        list.clear();
     }
 
     async function revealPassword(item, row) {
@@ -96,44 +91,9 @@ export function credentialView({ records, notice, error, handleError }) {
         };
         row.querySelector(".delete").onclick = () => {
             mask();
-            dialogs.remove(item);
+            deletion.open(item);
         };
         return row;
-    }
-
-    async function load(message = "") {
-        const id = ++requestId;
-        mask();
-        error.textContent = "";
-        notice.textContent = "Loading credentials…";
-        records.replaceChildren();
-        pages.hidden = true;
-        const limit = pageSize + 1;
-        const filtered = search.query || search.category;
-        try {
-            const items = filtered
-                ? await api("/credentials/search", "POST", { ...search, limit, offset })
-                : await api("/credentials?limit=" + limit + "&offset=" + offset);
-            if (id !== requestId) return;
-            records.replaceChildren(...items.slice(0, pageSize).map(card));
-            if (!items.length && offset > 0) {
-                offset -= pageSize;
-                return load(message);
-            }
-            notice.textContent = message;
-            if (!items.length) {
-                const empty = filtered ? "No matching credentials." : "No credentials yet.";
-                notice.textContent = [message, empty].filter(Boolean).join(" ");
-            }
-            previous.disabled = offset === 0;
-            next.disabled = items.length <= pageSize;
-            pages.hidden = previous.disabled && next.disabled;
-            document.querySelector("#page").textContent = "Page " + (offset / pageSize + 1);
-        } catch (failure) {
-            if (id !== requestId) return;
-            notice.textContent = "";
-            handleError(failure);
-        }
     }
 
     async function refreshCategories() {
@@ -160,13 +120,9 @@ export function credentialView({ records, notice, error, handleError }) {
     }
 
     function refresh(message) {
-        if (message) {
-            filters.reset();
-            search = {};
-            offset = 0;
-        }
+        filters.reset();
         refreshCategories();
-        return load(message);
+        return list.refresh(message);
     }
 
     add.onclick = () => {
@@ -175,25 +131,12 @@ export function credentialView({ records, notice, error, handleError }) {
     };
     filters.onsubmit = event => {
         event.preventDefault();
-        search = { query: document.querySelector("#query").value.trim(), category: category.value || null };
-        offset = 0;
-        load();
+        const query = document.querySelector("#query").value.trim();
+        const search = { query, category: category.value || null };
+        list.refresh("", query || category.value ? search : undefined);
     };
     filters.oninput = mask;
-    document.querySelector("#clear-filters").onclick = () => {
-        filters.reset();
-        search = {};
-        offset = 0;
-        refresh();
-    };
-    previous.onclick = () => {
-        offset -= pageSize;
-        load();
-    };
-    next.onclick = () => {
-        offset += pageSize;
-        load();
-    };
+    document.querySelector("#clear-filters").onclick = () => refresh();
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) mask();
     });

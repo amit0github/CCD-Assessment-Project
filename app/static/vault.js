@@ -1,5 +1,6 @@
 import { api, messageFor } from "./api.js";
 import { credentialView } from "./credentials.js";
+import { documentView } from "./documents.js";
 
 const account = document.querySelector("#account");
 const vault = document.querySelector("#vault");
@@ -9,14 +10,13 @@ const logout = document.querySelector("#logout");
 const notice = document.querySelector("#notice");
 const email = document.querySelector("#account-email");
 const error = document.querySelector("#error");
-let credentials;
+let view;
 
 function clearVault() {
-    credentials?.clear();
+    view?.clear();
     account.hidden = true;
     vault.hidden = true;
     email.textContent = "";
-    records.replaceChildren();
 }
 
 function handleError(failure) {
@@ -34,19 +34,9 @@ async function loadVault() {
         email.textContent = user.email;
         account.hidden = false;
         vault.hidden = false;
-        notice.textContent = "Loading " + section + "…";
-        if (section === "credentials") {
-            credentials = credentialView({ records, notice, error, handleError });
-            await credentials.load();
-            return;
-        }
-        const items = await api("/documents");
-        for (const item of items) {
-            const row = document.createElement("li");
-            row.textContent = item.filename;
-            records.append(row);
-        }
-        notice.textContent = items.length ? "" : "No " + section + " yet.";
+        const context = { section, records, notice, error, handleError };
+        view = section === "credentials" ? credentialView(context) : documentView(context);
+        await view.load();
     } catch (failure) {
         notice.textContent = "";
         handleError(failure);
@@ -54,7 +44,7 @@ async function loadVault() {
 }
 
 logout.addEventListener("click", async () => {
-    credentials?.mask();
+    view?.mask?.();
     logout.disabled = true;
     error.textContent = "";
     try {

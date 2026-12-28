@@ -1,0 +1,59 @@
+CloudVault checkpoint 14 | 28 December 2026 | Chromium 147.0.7727.15
+Local document requests in order. All record IDs were replaced with {id}.
+The final two columns record header presence only. No values or bodies are included.
+MATCH records a byte-for-byte comparison of the saved download against the source.
+RETRY marks the successful response withheld from the page by Playwright.
+The first download 503 was simulated. The final download 401 followed forced expiry.
+
+Method Path Status X-CSRF-Token Idempotency-Key
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 422 Yes Yes
+RETRY first response 201 suppressed
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents/{id}/download 503 No No
+GET /api/v1/documents/{id}/download 200 No No
+MATCH image/jpeg 653
+GET /api/v1/documents/{id}/download 200 No No
+MATCH image/png 123
+GET /api/v1/documents/{id}/download 200 No No
+MATCH application/pdf 431
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents/{id}/download 200 No No
+MATCH image/jpeg 653
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents/{id}/download 200 No No
+MATCH image/png 123
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents/{id}/download 200 No No
+MATCH application/pdf 431
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+DELETE /api/v1/documents/{id} 204 Yes No
+GET /api/v1/documents?limit=51&offset=0 200 No No
+POST /api/v1/documents 201 Yes Yes
+GET /api/v1/documents?limit=51&offset=0 200 No No
+GET /api/v1/documents/{id}/download 401 No No

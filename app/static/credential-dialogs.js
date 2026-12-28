@@ -2,13 +2,11 @@ import { api, messageFor } from "./api.js";
 
 export function credentialDialogs(refresh, handleError) {
     const editor = document.querySelector("#editor");
-    const confirmation = document.querySelector("#confirmation");
     const form = document.querySelector("#credential-form");
     const password = document.querySelector("#password");
     const strength = document.querySelector("#strength");
     const generate = document.querySelector("#generate");
     const submit = form.querySelector('button[type="submit"]');
-    const confirm = document.querySelector("#confirm");
     let item;
     let busy = false;
     let revision = 0;
@@ -23,8 +21,6 @@ export function credentialDialogs(refresh, handleError) {
         generate.disabled = false;
         submit.disabled = false;
         editor.close();
-        confirmation.close();
-        confirmation.querySelector("strong").textContent = "";
     }
 
     function show(dialog, record) {
@@ -46,11 +42,6 @@ export function credentialDialogs(refresh, handleError) {
             ? "Leave blank to keep the saved password."
             : "Enter a password or use the generator.";
         show(editor, record);
-    }
-
-    function remove(record) {
-        confirmation.querySelector("strong").textContent = record.title;
-        show(confirmation, record);
     }
 
     function report(dialog, failure) {
@@ -101,10 +92,6 @@ export function credentialDialogs(refresh, handleError) {
         }
         const path = item ? "/credentials/" + item.id : "/credentials";
         save(editor, path, item ? "PATCH" : "POST", data, "Credential saved.");
-    };
-
-    confirm.onclick = () => {
-        save(confirmation, "/credentials/" + item.id, "DELETE", undefined, "Credential deleted.");
     };
 
     function checkStrength() {
@@ -159,12 +146,10 @@ export function credentialDialogs(refresh, handleError) {
         }
     };
 
-    for (const dialog of [editor, confirmation]) {
-        dialog.querySelector(".cancel").onclick = clear;
-        dialog.oncancel = event => {
-            event.preventDefault();
-            if (!busy) clear();
-        };
-    }
-    return { edit, remove, clear };
+    editor.querySelector(".cancel").onclick = clear;
+    editor.oncancel = event => {
+        event.preventDefault();
+        if (!busy) clear();
+    };
+    return { edit, clear };
 }

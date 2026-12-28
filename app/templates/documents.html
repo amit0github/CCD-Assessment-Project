@@ -1,0 +1,23 @@
+<h1>Documents</h1>
+<form id="upload-form" method="post" enctype="multipart/form-data">
+    <label for="file">Choose a document</label>
+    <p id="file-hint">JPEG, PNG or PDF up to 5 MiB.</p>
+    <input type="file" id="file" accept=".jpg,.jpeg,.png,.pdf" required
+           aria-describedby="file-hint file-info file-error">
+    <p id="file-info" role="status"></p>
+    <p id="file-error" role="alert"></p>
+    <button type="submit" id="upload" disabled>Upload</button>
+</form>
+<template id="document-row">
+    <li class="document">
+        <div>
+            <h2></h2>
+            <p class="metadata-line"></p>
+        </div>
+        <div class="actions">
+            <button type="button" class="download">Download</button>
+            <button type="button" class="danger delete">Delete</button>
+        </div>
+        <p role="status"></p>
+    </li>
+</template>

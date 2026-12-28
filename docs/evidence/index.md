@@ -282,3 +282,33 @@ The [list client](../../app/static/credentials.js) and [editor](../../app/static
 - At 320 × 640, HTML-like titles, usernames and categories appeared as literal text. The test found no injected elements or horizontal overflow. Escape cleared the editor password. Browser storage stayed empty and the final run reported no JavaScript errors.
 
 The first sign-out check exposed a Clear button ID that shadowed the form reset method. Renaming it restored sign-out. The retest also confirmed that single-page results hide pagination and that Documents loads independently of the editor. The checkpoint 12 browser flow passed again. The full suite passed **195 tests** with warnings treated as errors, including a new check for credential controls and assets.
+
+## Checkpoint 14 — Document management
+
+On 28 December 2026, Playwright drove Chromium 147.0.7727.15 against local Uvicorn with a disposable SQLite database, key and document directory. The [requirements matrix](../requirements.md) links these checks to F07, F08 and S03. Use the screenshots for report section 3.1.3 and the [sanitised network trace](local/document-network.txt) and test results for section 3.1.4.
+
+| Evidence | Observation |
+|---|---|
+| [Desktop validation](local/document-validation-desktop.png) | A seven-byte file named as a PNG returned 422. The browser displayed a correction message and disabled Upload until a new file was selected. |
+| [Desktop list](local/documents-desktop.png) | Reloading showed three saved documents with their filenames, types, sizes and actions. |
+| [Mobile list](local/documents-mobile.png) and [file selection](local/document-selection-mobile.png) | The controls fit the narrow viewport. Selecting a JPEG displayed its type and size and enabled Upload. |
+| [Mobile confirmation](local/document-delete-mobile.png) | The dialog identified the selected filename and initially focused Cancel. |
+
+### Local browser results
+
+The desktop and mobile tests generated two images and a one-page PDF. For each file the test compared the actual saved browser download with the original buffer and checked the suggested filename.
+
+| Format | Source bytes | Desktop and mobile result |
+|---|---:|---|
+| JPEG | 653 | Identical bytes and filename |
+| PNG | 123 | Identical bytes and filename |
+| PDF | 431 | Identical bytes and filename |
+
+- The browser rejected an empty file, a 5,242,881-byte file and a mismatched extension and type. After the server rejected the malformed PNG, selecting a valid file allowed upload.
+- During upload the form displayed Uploading and disabled both controls. Playwright withheld a successful 201 response. Retrying used the same key and produced one list entry. A new selection used a new key.
+- A second account saw an empty list and a cleared file input. A direct request for the first account's download returned 404. Signing back in restored the owner's list.
+- A simulated 503 displayed a safe error and the next download succeeded. Expiring the session before download returned 401 and redirected to sign-in.
+- Cancelling deletion preserved the file. Confirming returned 204. After removing all three files, the local object directory was empty and the list stayed empty after reload.
+- The workflows passed at 1280 × 800 and 390 × 844. A 120-character filename fit at 320 × 640 without horizontal overflow. Browser storage remained empty and Chromium reported no page errors.
+
+The account and credential browser checks passed again with the shared pagination and confirmation controls. The full suite passed **196 tests** with warnings treated as errors, including a new check for document controls and local assets.

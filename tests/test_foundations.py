@@ -57,8 +57,18 @@ async def test_vault_rejects_unrecognised_sections(client):
 async def test_credential_controls_are_scoped_to_the_credentials_view(client):
     page = await client.get("/vault")
     documents = await client.get("/vault?section=documents")
-    for marker in ('id="filters"', 'id="editor"', 'id="confirmation"', 'type="password"'):
+    for marker in ('id="filters"', 'id="editor"', 'type="password"'):
         assert marker in page.text
         assert marker not in documents.text
     for module in ("credentials", "credential-dialogs"):
+        assert (await client.get(f"/static/{module}.js")).status_code == 200
+
+
+async def test_document_controls_are_scoped_to_the_documents_view(client):
+    page = await client.get("/vault?section=documents")
+    credentials = await client.get("/vault")
+    for marker in ('type="file"', 'id="upload"', 'class="download"', "Delete document?"):
+        assert marker in page.text
+        assert marker not in credentials.text
+    for module in ("documents", "record-list", "confirmation"):
         assert (await client.get(f"/static/{module}.js")).status_code == 200

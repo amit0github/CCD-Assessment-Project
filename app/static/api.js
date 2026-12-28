@@ -9,21 +9,28 @@ async function request(path, options = {}) {
         error.status = response.status;
         throw error;
     }
+    return response;
+}
+
+export async function api(path, method = "GET", data, headers = {}) {
+    if (method !== "GET") {
+        const token = await request("/auth/csrf");
+        headers["X-CSRF-Token"] = (await token.json()).csrf_token;
+    }
+    let body = data;
+    if (data !== undefined && !(data instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify(data);
+    }
+    const response = await request(path, { method, headers, body });
     if (response.status !== 204) {
         return response.json();
     }
 }
 
-export async function api(path, method = "GET", data) {
-    const headers = {};
-    if (method !== "GET") {
-        const token = await request("/auth/csrf");
-        headers["X-CSRF-Token"] = token.csrf_token;
-    }
-    if (data !== undefined) {
-        headers["Content-Type"] = "application/json";
-    }
-    return request(path, { method, headers, body: JSON.stringify(data) });
+export async function downloadBlob(path, signal) {
+    const response = await request(path, { signal });
+    return response.blob();
 }
 
 export function messageFor(error) {
