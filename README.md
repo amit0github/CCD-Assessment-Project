@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The first checkpoint implements the service status page, its FastAPI endpoint and local API documentation. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation and a versioned SQLite schema. Use fictional data throughout development.
 
 ## Run locally
 
@@ -22,12 +22,26 @@ The health response is `{"status":"ok"}`. It confirms that the service responded
 
 The application reads `CLOUDVAULT_ENV` from the process environment. The default is `local`. Setting it to `production` disables the documentation routes and their navigation link. The [configuration example](.env.example) lists the supported setting. In PowerShell, set it with `$env:CLOUDVAULT_ENV = "local"` before starting the server. No credentials are required for this checkpoint.
 
+## Initialise the database
+
+Run the migration from the repository root after installing the dependencies. The status page runs independently of the database.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic check
+```
+
+The default file is `data/cloudvault.sqlite3`. Set `CLOUDVAULT_DB_PATH` to override it. Relative paths resolve from the repository root. The migration creates the parent directory if needed. The initial revision is `0001`. Alembic tracks the version, so repeating the upgrade preserves existing records.
+
+**Rollback removes the application tables and their data.** Use `python -m alembic downgrade base` only with a disposable database when testing this initial revision. The automated tests use isolated temporary files.
+
 ## Verify the foundation
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m ruff check app tests
-.\.venv\Scripts\python.exe -m ruff format --check app tests
+.\.venv\Scripts\python.exe -m ruff check app tests migrations
+.\.venv\Scripts\python.exe -m ruff format --check app tests migrations
 .\.venv\Scripts\python.exe -m pip check
 ```
 
@@ -38,4 +52,5 @@ The development lock includes runtime and testing dependencies. To regenerate it
 - [Requirements and assessment mapping](docs/requirements.md)
 - [Architecture decisions and provider comparison](docs/architecture.md)
 - [Use-case diagram](docs/diagrams/use-cases.png)
+- [Database relationship diagram](docs/diagrams/vault-schema.png)
 - [Report evidence and local test results](docs/evidence/index.md)

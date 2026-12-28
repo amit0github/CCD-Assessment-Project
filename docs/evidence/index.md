@@ -28,3 +28,21 @@ This index records observed results. The [requirements matrix](../requirements.m
 | Git exclusions | `git check-ignore` confirmed that sample paths for local environment files, credentials, key files, databases, raw screenshots and the virtual environment were ignored. |
 
 The first browser run exposed a Swagger UI error when the external JavaScript bundle failed to load. Serving the assets locally resolved the error. The browser retest confirmed the rendered operation and reported no page errors. The initial test client also raised a deprecation warning. Using HTTPX’s ASGI transport allowed the suite to pass with warnings treated as errors.
+
+## Checkpoint 2 — Persistent ownership and migrations
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, SQLAlchemy 2.0.59, Alembic 1.20.1 and file-backed SQLite
+- **Report sections:** 3.1.1 for the data model, 3.1.2 for ownership and migration design, 3.1.4 for local tests
+
+The [entity relationship diagram](../diagrams/vault-schema.png) shows the three owner relationships. The [migration output](local/schema-migration.txt) records the CLI checks and separate Python processes used to write and read synthetic records.
+
+| Check | Observed result |
+|---|---|
+| Empty database and upgrade | A new file started with zero tables. Alembic reached `0001 (head)` and reported no new upgrade operations. |
+| Persistence | A second process read one user, session, credential and document. All owner references matched. Credential bytes and the initial document state survived reopening. |
+| Rollback and reapplication | Downgrading the disposable database to base left only Alembic’s version table. Reapplying the revision restored the schema. |
+| Constraints | SQLite rejected duplicate account emails, duplicate session digests, unknown owners in all three child tables and an invalid document state. |
+| Regression checks | `python -m pytest -q -W error` passed all 11 tests. Ruff lint and formatting checks passed. Pip reported no broken requirements. |
+
+The first manual check encountered an Alembic version table left by migration generation. A fresh, uniquely named file provided the empty starting state for the recorded run. The fixtures use synthetic binary values to test persistence. Encryption and authentication are scheduled for later checkpoints.

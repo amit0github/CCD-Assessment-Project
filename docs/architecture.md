@@ -6,6 +6,14 @@ The browser loads a Jinja2 page from FastAPI and requests `GET /health` using a 
 
 The local documentation uses FastAPI’s generated OpenAPI schema and locally served Swagger UI assets through [fastapi-offline](https://pypi.org/project/fastapi-offline/). This keeps the documentation usable when external CDNs are unavailable. The production profile hides the schema and interactive documentation.
 
+## Local database and ownership
+
+The [entity relationship diagram](diagrams/vault-schema.png) and [editable source](diagrams/vault-schema.puml) describe revision `0001`. Each user can own multiple sessions, credentials and documents. Every child record has exactly one owner. The connection factory enables SQLite foreign keys on every connection, sets a five-second busy timeout and explicitly starts transactions so migration changes can roll back together.
+
+Records use random UUIDs. Account emails are unique under SQLite’s ASCII case-insensitive comparison. Session token digests are unique. Timestamps use UTC Unix seconds. Deleting a user with dependent records is restricted to avoid silently losing the information needed to clean up stored documents.
+
+Credential metadata and passwords have separate binary columns. Documents have binary metadata and a state of `pending_upload`, `ready` or `pending_delete`. The document UUID can identify the future S3 object without exposing the original filename. The schema defines storage for encrypted bytes. Commit 3 implements encryption, and later service code must enforce owner checks on every request.
+
 ## Proposed deployment
 
 ```mermaid

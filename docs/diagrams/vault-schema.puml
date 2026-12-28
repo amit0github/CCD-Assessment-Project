@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam class {
+    BackgroundColor #F3F6FB
+    BorderColor #294EC5
+    FontColor #142342
+}
+hide circle
+hide methods
+title CloudVault database · revision 0001
+
+entity users {
+    * id : UUID <<PK>>
+    --
+    * email : text <<unique>>
+    * password_hash : text
+    * created_at : integer
+}
+entity sessions {
+    * id : UUID <<PK>>
+    --
+    * owner_id : UUID <<FK>>
+    * token_digest : binary <<unique>>
+    * last_seen_at : integer
+    * expires_at : integer
+    * created_at : integer
+}
+entity credentials {
+    * id : UUID <<PK>>
+    --
+    * owner_id : UUID <<FK>>
+    * encrypted_metadata : binary
+    * encrypted_password : binary
+    * created_at : integer
+}
+entity documents {
+    * id : UUID <<PK>>
+    --
+    * owner_id : UUID <<FK>>
+    * encrypted_metadata : binary
+    * state : text
+    * created_at : integer
+}
+users ||--o{ sessions
+users ||--o{ credentials
+users ||--o{ documents
+@enduml

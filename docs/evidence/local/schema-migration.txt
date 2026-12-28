@@ -1,0 +1,9 @@
+Initial tables: []
+0001 (head)
+No new upgrade operations detected.
+Committed one record per table. Writer exiting.
+New process: four records, three matching owner references.
+Credential bytes and document state verified.
+After downgrade: ['alembic_version']
+0001 (head)
+No new upgrade operations detected.

@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "Educational cloud vault service and browser client"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.14,<2",
     "fastapi>=0.115,<1",
     "fastapi-offline>=1.7.7,<2",
     "jinja2>=3.1.6,<4",
+    "sqlalchemy>=2.0.36,<2.1",
     "uvicorn>=0.34,<1",
 ]
 
