@@ -1,0 +1,27 @@
+@startuml
+title CloudVault credential encryption and retrieval
+hide footbox
+actor "Authenticated user" as User
+participant "Vault service" as Service
+participant "VaultCipher" as Cipher
+database "SQLite" as DB
+User -> Service: Save a credential
+Service -> Service: Resolve owner and allocate record UUID
+loop Metadata and password separately
+    Service -> Cipher: Bytes, owner UUID, record UUID, field
+    Cipher -> Cipher: Generate fresh nonce and bind context
+    Cipher --> Service: Version, nonce, ciphertext and tag
+end
+Service -> DB: Store both encrypted fields
+User -> Service: Request password reveal
+Service -> DB: Look up owner and record IDs
+DB --> Service: Matching encrypted password
+Service -> Cipher: Envelope and expected context
+alt Valid authentication tag
+    Cipher --> Service: Plaintext bytes
+    Service --> User: Requested password
+else Invalid envelope or context
+    Cipher --> Service: InvalidEnvelope
+    Service --> User: Generic error
+end
+@enduml

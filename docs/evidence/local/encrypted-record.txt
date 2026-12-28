@@ -1,0 +1,4 @@
+Redacted SQLite credential row (owner and record IDs withheld)
+Field | SQLite type | bytes | version (hex)
+encrypted_metadata | blob 48 01
+encrypted_password | blob 47 01

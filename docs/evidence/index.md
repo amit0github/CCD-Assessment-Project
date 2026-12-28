@@ -46,3 +46,22 @@ The [entity relationship diagram](../diagrams/vault-schema.png) shows the three 
 | Regression checks | `python -m pytest -q -W error` passed all 11 tests. Ruff lint and formatting checks passed. Pip reported no broken requirements. |
 
 The first manual check encountered an Alembic version table left by migration generation. A fresh, uniquely named file provided the empty starting state for the recorded run. The fixtures use synthetic binary values to test persistence. Encryption and authentication are scheduled for later checkpoints.
+
+## Checkpoint 3 — Authenticated encryption and key handling
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14 and cryptography 49.0.0
+- **Report sections:** 3.1.2 for the algorithm and key decision, 3.1.4 for local tests
+
+The [sequence diagram](../diagrams/encryption.png) shows the planned service calls to the implemented cipher. The [redacted SQLite row](local/encrypted-record.txt) lists storage types, byte counts and envelope versions only. The [key management guide](../key-management.md) records the backup and recovery decision.
+
+| Check | Observed result |
+|---|---|
+| Round trips | Empty bytes, UTF-8 text and binary data decrypted exactly. Separate credential fields survived reopening SQLite. |
+| Fresh nonces | Repeating encryption with the same key, input and context produced distinct nonces and ciphertexts. |
+| Authentication | Wrong keys, changed version, nonce, ciphertext or tag, truncated inputs and mismatched owners, record IDs or fields were rejected. |
+| Startup | Uvicorn exited with status 1 in production with the path unset. The error reported that `CLOUDVAULT_KEY_PATH` was required. Local startup loaded a configured disposable key and cleared application state on shutdown. |
+| Recovery | Replacing a disposable key prevented decryption. Loading its separate recovery copy restored the original fixture. |
+| Regression | [Test output](local/encryption-tests.txt) records 41 passing tests with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
+
+The Windows sandbox denied hard-link creation. The hard-link, ownership and POSIX permission checks used simulated file metadata. Verify the actual Linux service account and filesystem permissions during deployment. No real credentials or cloud resources were used.

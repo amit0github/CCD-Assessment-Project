@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation and a versioned SQLite schema. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema and authenticated encryption. Use fictional data throughout development.
 
 ## Run locally
 
@@ -21,6 +21,8 @@ The health response is `{"status":"ok"}`. It confirms that the service responded
 ## Configuration
 
 The application reads `CLOUDVAULT_ENV` from the process environment. The default is `local`. Setting it to `production` disables the documentation routes and their navigation link. The [configuration example](.env.example) lists the supported setting. In PowerShell, set it with `$env:CLOUDVAULT_ENV = "local"` before starting the server. No credentials are required for this checkpoint.
+
+Production requires `CLOUDVAULT_KEY_PATH` to point to a service-owned 32-byte key file outside the repository on a POSIX host. Local health checks and tests require no configured key. See [vault key management](docs/key-management.md) before creating or restoring a key.
 
 ## Initialise the database
 
@@ -53,4 +55,5 @@ The development lock includes runtime and testing dependencies. To regenerate it
 - [Architecture decisions and provider comparison](docs/architecture.md)
 - [Use-case diagram](docs/diagrams/use-cases.png)
 - [Database relationship diagram](docs/diagrams/vault-schema.png)
+- [Encryption sequence](docs/diagrams/encryption.png) and [key management](docs/key-management.md)
 - [Report evidence and local test results](docs/evidence/index.md)

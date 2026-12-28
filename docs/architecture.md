@@ -12,7 +12,15 @@ The [entity relationship diagram](diagrams/vault-schema.png) and [editable sourc
 
 Records use random UUIDs. Account emails are unique under SQLite’s ASCII case-insensitive comparison. Session token digests are unique. Timestamps use UTC Unix seconds. Deleting a user with dependent records is restricted to avoid silently losing the information needed to clean up stored documents.
 
-Credential metadata and passwords have separate binary columns. Documents have binary metadata and a state of `pending_upload`, `ready` or `pending_delete`. The document UUID can identify the future S3 object without exposing the original filename. The schema defines storage for encrypted bytes. Commit 3 implements encryption, and later service code must enforce owner checks on every request.
+Credential metadata and passwords have separate binary columns. Documents have binary metadata and a state of `pending_upload`, `ready` or `pending_delete`. The document UUID can identify the future S3 object without exposing the original filename.
+
+## Authenticated encryption
+
+The [encryption sequence](diagrams/encryption.png) and [editable source](diagrams/encryption.puml) show how the future service will use the implemented cipher. Allocate the record UUID before encryption. Obtain the owner UUID from the authenticated session and use the expected field type from the service operation.
+
+Version 1 stores a one-byte version, a fresh 12-byte random nonce, ciphertext and a 16-byte authentication tag. The [AES-GCM implementation](https://cryptography.io/en/latest/hazmat/primitives/aead/) authenticates the version, both fixed-width UUIDs and the field type as additional data. The service must supply that context independently when decrypting. This prevents a stored password from being moved to another owner, record or field and still decrypting successfully. The cipher only returns plaintext after authentication succeeds.
+
+The four field types cover credential metadata, credential passwords, document metadata and document content. Each encryption adds 29 bytes. The version identifies the format. The [key management guide](key-management.md) describes the separate recovery process. Service-level authorisation and document storage remain later checkpoints.
 
 ## Proposed deployment
 
