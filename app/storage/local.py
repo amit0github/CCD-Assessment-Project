@@ -33,3 +33,10 @@ class LocalStorage:
         except OSError:
             target.unlink(missing_ok=True)
             raise
+
+    def get(self, document_id: UUID, max_bytes: int) -> bytes:
+        with (self.directory / document_id.hex).open("rb") as source:
+            return source.read(max_bytes + 1)
+
+    def delete(self, document_id: UUID) -> None:
+        (self.directory / document_id.hex).unlink(missing_ok=True)

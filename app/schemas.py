@@ -80,6 +80,11 @@ class DocumentMetadata(BaseModel):
     size_bytes: int = Field(gt=0)
 
 
+class StoredDocumentMetadata(DocumentMetadata):
+    # Checkpoint 9 records predate the encrypted digest.
+    content_digest: str | None = None
+
+
 class DocumentView(DocumentMetadata):
     id: UUID
     created_at: int

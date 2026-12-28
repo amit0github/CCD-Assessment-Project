@@ -99,7 +99,22 @@ The file limit is 5 MiB (5,242,880 bytes). The multipart request allows 16 KiB o
 
 The successful response is `201 Created` with the document ID, filename, content type, source size in bytes and creation timestamp. `GET /api/v1/documents` returns a 200 array of completed records for the current account, newest first. Pagination uses the same `limit` and `offset` bounds as credential listing. File bytes and object paths stay out of both responses.
 
-The current local adapter stores ciphertext only. Download, deletion and interrupted-upload recovery are scheduled for the next checkpoint. Production uploads require the planned S3 integration.
+### Retry an upload
+
+For each new upload, generate a random UUIDv4 and pass it as the `Idempotency-Key` header. Retry with the same key, filename, media type and bytes. A completed upload returns its original 201 response and ID. A pending upload resumes the missing write or verifies and publishes the existing object. The service returns 409 if the same account reuses the key for different content or a document awaiting deletion.
+
+The key is optional for compatibility with earlier clients. Each unkeyed POST creates a new ID. Retry protection lasts while the record exists. After deletion, use a new key for a new upload. If the request timed out, check the listing before resubmitting an unkeyed upload.
+
+### Download and delete
+
+| Request | Result |
+|---|---|
+| `GET /api/v1/documents/{document_id}/download` | 200 with the authenticated file bytes, original media type and an attachment disposition. The UTF-8 filename is encoded in `filename*`. |
+| `DELETE /api/v1/documents/{document_id}` | 204 with an empty body after the object and database record are removed. Requires the trusted origin and CSRF header. |
+
+Both operations require the signed-in owner. Foreign or missing IDs return 404. Downloads also return 404 for pending records. If deletion returns 503, retry the same ID. A pending deletion stays hidden and can resume even when the object was already removed. After successful deletion, another DELETE returns 404.
+
+The local adapter stores ciphertext only. Use the [offline recovery procedure](management.md) for interrupted operations. Production document storage requires the planned S3 integration.
 
 ## Error responses
 
@@ -109,9 +124,9 @@ The current local adapter stores ciphertext only. Download, deletion and interru
 | 401 | Missing or expired authenticated session. |
 | 403 | Missing or invalid CSRF token or untrusted origin on a write. |
 | 404 | No record matches both the requested UUID and the authenticated owner. |
-| 409 | The vault exceeds the search and category scan limit. |
+| 409 | The vault exceeds the search limit or the upload key conflicts with a document. |
 | 413 | The document or multipart request exceeds the size limit. |
 | 415 | The upload request is not multipart form data. |
 | 422 | Invalid request fields, identifier, pagination or document content. |
-| 503 | The vault encryption key or document storage is unavailable. |
+| 503 | The vault encryption key, database or document storage is unavailable. |
 | 500 | Stored data failed authentication or validation. No plaintext or partial list is returned. |

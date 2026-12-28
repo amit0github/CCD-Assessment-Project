@@ -180,3 +180,27 @@ The [redacted upload trace](local/document-upload.txt) records the live loopback
 | Local encryption | Each object used a UUID name and contained 29 bytes of envelope overhead. Decryption reproduced the original bytes. Metadata and content had distinct nonces. The memory-only test detected no multipart rollover to disk. |
 | Ownership and failure handling | Each account listed two personal documents only. An interrupted write removed the partial file, returned 503 and left a hidden pending row. Damaged metadata returned a generic 500. |
 | Regression | All 33 document tests passed. The complete suite passed **159 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
+
+## Checkpoint 10 — Document download, deletion and recovery
+
+- **Date:** 28 December 2026
+- **Environment:** Windows, Python 3.12.14, loopback Uvicorn, temporary key and disposable SQLite and object storage
+- **Report sections:** 3.1.1 for API behaviour, 3.1.2 for the [document sequence](../diagrams/documents.png), 3.1.4 for local testing and 3.3 for the [recovery procedure](../management.md)
+
+The [redacted HTTP and recovery trace](local/document-recovery.txt) records actual downloads and command-line results. The test process compared bytes directly and independently compared SHA-256 digests.
+
+| Fixture | Original bytes | Download bytes | Integrity |
+|---|---:|---:|---|
+| PNG | 157 | 157 | Exact match |
+| JPEG | 677 | 677 | Exact match |
+| PDF | 431 | 431 | Exact match |
+
+| Check | Observed result |
+|---|---|
+| Access | Foreign download and deletion returned 404. The owner could still download the original bytes. A separate test confirmed foreign requests never reached storage. |
+| Response headers | Downloads used attachment disposition, the expected media type and no-store. A Unicode filename survived encoding. |
+| Damage | Modified tags, truncated and extended envelopes returned 500 without an attachment. A missing object returned 503. |
+| Upload retry | Simulated object-write and database-publication failures returned 503 with a hidden pending row. Retrying with the same key produced one ready record and one object. Changed bytes with the same key returned 409. |
+| Deletion retry | Storage failure and database failure after object removal both left a hidden pending deletion. Retrying removed the matching row and object. A later download returned 404. |
+| Offline recovery | The dry run preserved three pending rows and two objects. Applying recovery published the verified upload, cleared the missing upload and completed deletion. A second apply found zero pending operations. A separate test kept damaged data pending and reported a nonzero exit status. |
+| Regression | The complete suite passed **173 tests**, including 47 document cases. Ruff lint, formatting and dependency checks passed. |

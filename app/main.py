@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi_offline import FastAPIOffline
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.auth import router as auth_router
 from app.api.credentials import router as credentials_router
@@ -19,6 +20,7 @@ from app.security.encryption import InvalidEnvelope
 from app.security.keys import load_cipher
 from app.security.login_limits import LoginLimiter
 from app.services.credentials import SearchLimitExceeded
+from app.services.documents import UploadConflict
 from app.storage.local import LocalStorage
 
 APP_DIR = Path(__file__).resolve().parent
@@ -87,6 +89,18 @@ async def security_headers(request: Request, call_next):
 @app.exception_handler(SearchLimitExceeded)
 async def search_limit(request: Request, exc: SearchLimitExceeded) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": "Vault exceeds the search limit"})
+
+
+@app.exception_handler(UploadConflict)
+async def upload_conflict(request: Request, exc: UploadConflict) -> JSONResponse:
+    return JSONResponse(
+        status_code=409, content={"detail": "Upload key conflicts with an existing document"}
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
 
 
 @app.exception_handler(InvalidEnvelope)

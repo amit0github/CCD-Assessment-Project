@@ -1,0 +1,43 @@
+@startuml
+title CloudVault document lifecycle
+hide footbox
+actor "Signed-in user" as User
+participant "Document API" as API
+database "SQLite" as DB
+participant "Private storage" as Store
+
+User -> API: POST /documents with file and retry key
+API -> API: Check origin, CSRF, owner and file
+API -> API: Encrypt metadata and content separately
+API -> DB: Commit pending_upload
+API -> Store: Write ciphertext under document UUID
+alt Write and publication succeed
+    API -> DB: Commit ready
+    API --> User: 201 Metadata only
+else Interrupted
+    API --> User: Retry with the same key
+    note over DB, Store: Pending row remains hidden until verified
+end
+
+User -> API: GET /documents/{id}/download
+API -> DB: Select ready record by owner and ID
+alt No matching record
+    API --> User: 404
+else Owned record
+    API -> Store: Read bounded ciphertext
+    API -> API: Verify metadata, length and content tag
+    alt Authentic
+        API --> User: 200 Attachment with no-store
+    else Damaged
+        API --> User: 500 No file bytes
+    end
+end
+
+User -> API: DELETE /documents/{id}
+API -> API: Check origin, CSRF and session
+API -> DB: Mark owner's matching record pending_delete
+API -> Store: Remove object if present
+API -> DB: Remove pending row
+API --> User: 204
+note over DB, Store: Retry a pending deletion by ID or reconcile offline
+@enduml

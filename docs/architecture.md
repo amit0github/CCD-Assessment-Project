@@ -40,13 +40,19 @@ The generator uses [Python secrets](https://docs.python.org/3/library/secrets.ht
 
 The local [zxcvbn estimator](https://pypi.org/project/zxcvbn/) identifies common words, sequences and repetitions to estimate guessability. It returns more detail internally, including the original password, so CloudVault sends only a score and a fixed label. The 72-character analysis limit follows the Python package's performance guidance. The generator uses the same maximum so every generated value can be analysed. The estimate depends on the available dictionaries and patterns. It cannot establish whether a password has been reused, disclosed or compromised. [Estimator design](https://github.com/dropbox/zxcvbn)
 
-## Document uploads and local storage
+## Document lifecycle and local storage
 
 The upload route checks the session, origin and CSRF token before it parses the body. It checks the declared size and counts streamed bytes, including requests without a content length. The multipart parser accepts one file and keeps the bounded request in memory. The application validates the extension, declared media type, signature and parsed structure before allocating a record. Structural checks do not establish that a document is malware-free. [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [Pillow image verification](https://pillow.readthedocs.io/en/stable/reference/Image.html) · [pypdf strict parsing](https://pypdf.readthedocs.io/en/stable/user/robustness.html)
 
-The filename, media type and source length form an encrypted metadata envelope in SQLite. The file bytes use a separate envelope and nonce. Both bind the owner UUID, document UUID, field type and version. The local object name is the UUID in hexadecimal. Exclusive file creation protects an existing object, and the adapter flushes the ciphertext before publishing the record.
+The filename, media type, source length and SHA-256 digest form an encrypted metadata envelope in SQLite. The digest distinguishes same-length uploads on retry. Earlier records without a digest still use authenticated encryption and length checks. The file bytes use a separate envelope and nonce. Both bind the owner UUID, document UUID, field type and version. The local object name is the UUID in hexadecimal. Exclusive file creation protects an existing object, and the adapter flushes the ciphertext before publishing the record.
 
 The database records `pending_upload` before the storage write. The service changes it to `ready` only after the write succeeds. Failed validation inserts no row. An interrupted write leaves an invisible pending record for future reconciliation. Listings select only ready rows belonging to the authenticated account and decrypt only metadata. Production disables the local adapter. S3 integration is scheduled for checkpoint 11.
+
+The [document sequence](diagrams/documents.png) shows the storage transitions. A client-supplied retry key produces a stable UUID within the owner's account. SQLite reserves the ID with a conflict-safe insert. A repeated request compares encrypted metadata after authentication and can reuse a verified object. The server returns the existing record when an identical request has already succeeded.
+
+Download selects a ready row by owner and ID before accessing storage. The service bounds the read to the expected envelope size plus one byte, verifies the full authentication tag and checks the digest before sending any file bytes. The response uses an attachment with a UTF-8 filename and `Cache-Control: no-store`. [HTTP Content-Disposition](https://www.rfc-editor.org/rfc/rfc6266.html)
+
+Deletion commits `pending_delete` before removing the object. The row is hidden immediately. Removing an absent object is safe, so a retry can finish the database deletion even after storage removal succeeded. The [offline recovery guide](management.md) covers interrupted operations.
 
 ## Account authentication and sessions
 

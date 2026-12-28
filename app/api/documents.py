@@ -1,6 +1,10 @@
 from collections.abc import AsyncGenerator
+from typing import Annotated
+from urllib.parse import quote
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from pydantic import UUID4
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
@@ -11,9 +15,20 @@ from app.schemas import DocumentView
 from app.security.sessions import CurrentUser
 from app.services import documents
 from app.services.file_validation import MAX_FILE_BYTES, DocumentTooLarge, InvalidDocument
+from app.storage.local import LocalStorage
 
 router = APIRouter(prefix="/api/v1/documents", tags=["Documents"])
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 16 * 1024
+
+
+def get_store(request: Request) -> LocalStorage:
+    store = request.app.state.document_store
+    if store is None:
+        raise HTTPException(status_code=503, detail="Document storage is unavailable")
+    return store
+
+
+Store = Annotated[LocalStorage, Depends(get_store)]
 
 
 async def _bounded_stream(request: Request) -> AsyncGenerator[bytes, None]:
@@ -71,15 +86,30 @@ async def _read_upload(request: Request) -> tuple[str, str, bytes]:
         }
     },
 )
-async def upload(request: Request, db: Database, user: CurrentUser, cipher: Cipher) -> DocumentView:
+async def upload(
+    request: Request,
+    db: Database,
+    user: CurrentUser,
+    cipher: Cipher,
+    store: Store,
+    upload_key: Annotated[UUID4 | None, Header(alias="Idempotency-Key")] = None,
+) -> DocumentView:
     """Upload one JPEG, PNG or PDF document of at most 5 MiB."""
-    store = request.app.state.document_store
-    if store is None:
-        raise HTTPException(status_code=503, detail="Document storage is unavailable")
     try:
+        owner_id = user.id
+        # Avoid holding the account lookup's read lock during a slow upload.
+        db.rollback()
         filename, content_type, data = await _read_upload(request)
         return await run_in_threadpool(
-            documents.create_document, db, cipher, store, user.id, filename, content_type, data
+            documents.create_document,
+            db,
+            cipher,
+            store,
+            owner_id,
+            filename,
+            content_type,
+            data,
+            upload_key,
         )
     except DocumentTooLarge:
         raise HTTPException(status_code=413, detail="Document exceeds the upload limit") from None
@@ -99,3 +129,49 @@ def listing(
 ) -> list[DocumentView]:
     """List only the signed-in owner's completed documents."""
     return documents.list_documents(db, cipher, user.id, limit, offset)
+
+
+@router.get(
+    "/{document_id}/download",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                media: {"schema": {"type": "string", "format": "binary"}}
+                for media in ("image/jpeg", "image/png", "application/pdf")
+            }
+        }
+    },
+)
+def download(
+    document_id: UUID, db: Database, user: CurrentUser, cipher: Cipher, store: Store
+) -> Response:
+    """Authenticate the complete document before returning an attachment."""
+    try:
+        result = documents.download_document(db, cipher, store, user.id, document_id)
+    except OSError:
+        raise HTTPException(status_code=503, detail="Document storage is unavailable") from None
+    if result is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    metadata, data = result
+    name = quote(metadata.filename, safe="")
+    extension = metadata.filename.rsplit(".", 1)[-1]
+    return Response(
+        content=data,
+        media_type=metadata.content_type,
+        headers={
+            "Content-Disposition": f"attachment; filename=\"document.{extension}\"; filename*=UTF-8''{name}"
+        },
+    )
+
+
+@router.delete("/{document_id}", status_code=204)
+def remove(document_id: UUID, db: Database, user: CurrentUser, store: Store) -> Response:
+    """Remove the owner's document or retry an interrupted deletion."""
+    try:
+        deleted = documents.delete_document(db, store, user.id, document_id)
+    except OSError:
+        raise HTTPException(status_code=503, detail="Document storage is unavailable") from None
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return Response(status_code=204)

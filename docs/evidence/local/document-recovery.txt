@@ -1,0 +1,31 @@
+Local Uvicorn HTTP with fictional accounts, temporary key and disposable SQLite storage.
+Only lengths, status codes and integrity comparisons are shown.
+PNG source and download bytes: 157 157 SHA-256 match: True
+Repeated upload returned the same ID. Attachment and no-store verified.
+Foreign download and deletion: 404 404
+Modified tag: 500 no attachment
+Owner delete: 204 object absent, listing empty, download 404
+JPEG source and download bytes: 677 677 SHA-256 match: True
+Repeated upload returned the same ID. Attachment and no-store verified.
+Foreign download and deletion: 404 404
+Modified tag: 500 no attachment
+Owner delete: 204 object absent, listing empty, download 404
+PDF source and download bytes: 431 431 SHA-256 match: True
+Repeated upload returned the same ID. Attachment and no-store verified.
+Foreign download and deletion: 404 404
+Modified tag: 500 no attachment
+Owner delete: 204 object absent, listing empty, download 404
+
+Offline recovery CLI on three simulated interruptions. Document IDs withheld.
+dry run: 3 pending documents
+publish verified upload
+remove missing upload
+finish deletion
+Dry run preserved all 3 rows and 2 objects.
+apply: 3 pending documents
+publish verified upload
+remove missing upload
+finish deletion
+Verified: 1 ready row, 1 matching object, no duplicates.
+apply: 0 pending documents
+Verified: 1 ready row, 1 matching object, no duplicates.
