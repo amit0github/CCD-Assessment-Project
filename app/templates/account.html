@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set action = "Register" if register else "Sign in" %}
+{% block title %}{{ action }}{% endblock %}
+{% block script %}<script type="module" src="/static/account.js"></script>{% endblock %}
+{% block content %}
+<section aria-labelledby="heading">
+    <div class="details">
+        <h1 id="heading">{{ "Create an account" if register else "Sign in" }}</h1>
+        <p role="status" id="notice"></p>
+        <form method="post" data-action="{{ 'register' if register else 'login' }}">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required>
+            <label for="password">Password</label>
+            {% if register %}
+            <span id="hint">Use 12 to 128 characters.</span>
+            {% endif %}
+            <input id="password" name="password" type="password" required maxlength="128"
+                   {% if register %}minlength="12" aria-describedby="hint" autocomplete="new-password"
+                   {% else %}autocomplete="current-password"{% endif %}>
+            <p role="alert" id="error"></p>
+            <button type="submit" disabled>{{ action }}</button>
+        </form>
+        {% if register %}
+        <p>Already have an account? <a href="/login">Sign in</a></p>
+        {% else %}
+        <p>New to CloudVault? <a href="/register">Create an account</a></p>
+        {% endif %}
+    </div>
+    <div class="illustration" aria-hidden="true">
+        <div class="dial"><span class="lock"></span></div>
+    </div>
+</section>
+{% endblock %}

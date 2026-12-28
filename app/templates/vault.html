@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ section | capitalize }}{% endblock %}
+{% block script %}<script type="module" src="/static/vault.js"></script>{% endblock %}
+{% block actions %}
+<div id="account" hidden>
+    <span id="account-email"></span>
+    <button type="button" id="logout">Sign out</button>
+</div>
+{% endblock %}
+{% block content %}
+<p role="alert" id="error"></p>
+<p role="status" id="notice">Checking your session…</p>
+<div id="vault" hidden data-section="{{ section }}">
+    <nav aria-label="Vault">
+        <a href="/vault" {% if section == "credentials" %}aria-current="page"{% endif %}>Credentials</a>
+        <a href="/vault?section=documents" {% if section == "documents" %}aria-current="page"{% endif %}>Documents</a>
+    </nav>
+    <h1>{{ section | capitalize }}</h1>
+    <ul id="records"></ul>
+</div>
+{% endblock %}

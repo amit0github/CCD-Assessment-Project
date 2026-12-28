@@ -222,3 +222,30 @@ The [redacted HTTP and recovery trace](local/document-recovery.txt) records actu
 | Regression | All 16 storage tests passed. The full suite passed **189 tests** with warnings treated as errors. Ruff lint, formatting and dependency checks passed. |
 
 The first test fixture treated the boto3 client as a context manager. Using explicit client closure resolved the setup error. All AWS calls were stubbed. The tests establish request behaviour and policy structure. Live enforcement and the bucket configuration remain to be demonstrated.
+
+## Checkpoint 12 — Browser account access and vault navigation
+
+On 28 December 2026, Playwright drove Chromium 147.0.7727.15 against local Uvicorn on Windows. The test used a disposable migrated SQLite database, a temporary vault key and synthetic records. The [requirements matrix](../requirements.md) maps this work to F02 and F08. Use the screens for report section 3.1.3 and the network trace and test outcomes for 3.1.4.
+
+| Evidence | Observation |
+|---|---|
+| [Desktop sign-in](local/login-desktop.png) and [mobile registration](local/register-mobile.png) | The blank forms show labelled fields, account navigation and the registration password requirements. |
+| [Desktop credentials](local/vault-desktop.png) and [mobile documents](local/vault-mobile.png) | The selected section, fictional account and sign-out control are visible. The lists show a sample title and filename. |
+| [Sanitised network trace](local/account-network.txt) | Each account POST followed a fresh CSRF request and carried the header. The trace records methods, paths, status codes and header presence only. |
+
+### Browser tests
+
+- A short registration password failed browser validation. Valid registration returned 202. A wrong password returned 401, displayed a generic error and cleared the field. Successful login returned 200. The sixth failed attempt within the test window displayed the rate-limit message.
+- The test seeded a credential and PNG through the API. Reloading and switching sections showed the correct records. A second account saw empty lists in both sections.
+- Setting the disposable session expiry to zero caused the next account check to return 401. The client prompted for sign-in and restored access after login. Logout returned 204. Browser Back and direct vault access both required a fresh login.
+- Simulated 503 responses for logout and document listing showed safe messages without the injected server details. Retrying logout succeeded.
+- Local and session storage stayed empty at the checkpoints inspected. The session cookie was HttpOnly and SameSite Strict. JavaScript could read no cookies. Chromium reported no page errors.
+
+### Accessibility checklist
+
+- [x] Email and password fields were reachable by their accessible labels. The registration hint is linked to the password field.
+- [x] Tab moved through the form and vault links with a visible focus outline. Enter submitted registration and opened Documents.
+- [x] The active navigation link uses `aria-current`. The templates provide status and alert regions for feedback.
+- [x] Layout checks passed at 1280 × 800, 390 × 844 and 320 × 640 without horizontal overflow.
+
+The first screenshots showed a stray indicator inherited from the service-status page. Renaming the vault notice removed it. The screenshots above are from the retest. The full suite passed **194 tests** with warnings treated as errors, including five new checks for page routes, local assets, security headers and section validation.

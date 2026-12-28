@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -74,7 +75,11 @@ async def security_headers(request: Request, call_next):
     headers["X-Frame-Options"] = "DENY"
     headers["Referrer-Policy"] = "same-origin"
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path in {
+        "/login",
+        "/register",
+        "/vault",
+    }:
         headers["Cache-Control"] = "no-store"
     if request.app.state.production:
         headers["Strict-Transport-Security"] = "max-age=31536000"
@@ -126,4 +131,23 @@ def home(request: Request) -> HTMLResponse:
         request=request,
         name="index.html",
         context={"docs_url": docs_url},
+    )
+
+
+@app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/register", response_class=HTMLResponse, include_in_schema=False)
+def account_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="account.html",
+        context={"register": request.url.path == "/register"},
+    )
+
+
+@app.get("/vault", response_class=HTMLResponse, include_in_schema=False)
+def vault_page(
+    request: Request, section: Literal["credentials", "documents"] = "credentials"
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request, name="vault.html", context={"section": section}
     )

@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is an educational web application for managing personal credentials and documents. The current foundation includes a service status page, local API documentation, a versioned SQLite schema, authenticated encryption and APIs for accounts and personal credentials. Use fictional data throughout development.
+CloudVault is an educational web application for managing personal credentials and documents. The browser client supports registration, sign-in, sign-out and navigation between personal vault lists. FastAPI serves the client and REST API, with SQLite for account and vault records. Use fictional data throughout development.
 
 ## Run locally
 
@@ -9,6 +9,7 @@ Use Python 3.12 and run the commands from the repository root. On Windows, check
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
+.\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -42,6 +43,14 @@ The default file is `data/cloudvault.sqlite3`. Set `CLOUDVAULT_DB_PATH` to overr
 
 **Rollback removes the application tables and their data.** Use `python -m alembic downgrade base` only with a disposable database when testing this initial revision. The automated tests use isolated temporary files.
 
+## Use the browser client
+
+Configure `CLOUDVAULT_KEY_PATH` before starting the server to load encrypted vault lists. See [vault key management](docs/key-management.md). The account screens work without a key. In that configuration the vault shows a service unavailable message.
+
+1. Open [registration](http://127.0.0.1:8000/register) and enter a fictional email and a test password of 12 to 128 characters. Registration gives the same confirmation for new and existing addresses.
+2. Use [Sign in](http://127.0.0.1:8000/login) to open the vault. Switch between **Credentials** and **Documents** to view up to 50 recent titles or filenames. Use the API examples below to populate the lists.
+3. Select **Sign out** to end the current session. After expiry, opening a vault page prompts you to sign in again.
+
 ## Try the account API locally
 
 After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and expand **Accounts**. Use **Try it out** with a fictional email and a password of 12–128 characters. Register and then log in with the same JSON fields, `email` and `password`.
@@ -58,7 +67,7 @@ After running the migrations, open [Swagger UI](http://127.0.0.1:8000/docs) and 
 | `GET /me` | 200 with the active account or 401 without a valid session. |
 | `POST /logout` | 204 with an empty body. The current session is revoked and the cookie cleared. |
 
-Repeat `GET /me` after logout to verify the 401 response. Sessions expire after 15 minutes of inactivity or eight hours from login. A missing or invalid CSRF token or an untrusted origin returns 403. After five failed logins from the same client IP within 60 seconds, the next attempt returns 429 with a `Retry-After` header. The account screens are scheduled for a later checkpoint.
+Repeat `GET /me` after logout to verify the 401 response. Sessions expire after 15 minutes of inactivity or eight hours from login. A missing or invalid CSRF token or an untrusted origin returns 403. After five failed logins from the same client IP within 60 seconds, the next attempt returns 429 with a `Retry-After` header.
 
 ## Try encrypted credentials
 

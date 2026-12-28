@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} | CloudVault</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/client.css">
+    {% block script %}{% endblock %}
+</head>
+<body>
+    <header>
+        <a class="brand" href="/"><span class="lock" aria-hidden="true"></span>CloudVault</a>
+        {% block actions %}{% endblock %}
+    </header>
+    <main>
+        <noscript>Enable JavaScript to use CloudVault.</noscript>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

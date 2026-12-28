@@ -74,6 +74,14 @@ The login limiter reserves capacity before password verification and releases su
 
 API responses use `Cache-Control: no-store`. The application also sets a content security policy, frame and content-type protections, a referrer policy and restrictions on camera, microphone and geolocation. Production adds HSTS. The local Swagger page alone permits inline scripts and styles for its bootstrap. Validation errors return a generic message without the submitted fields. [OWASP HTTP headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
 
+## Browser account and vault screens
+
+FastAPI renders the account forms and vault shell with Jinja2. The same-origin JavaScript client requests a fresh CSRF token before each write, sends it in the request header and relies on the browser to send the HttpOnly cookies. The account forms clear the password after submission. The client keeps tokens and vault data out of Web Storage and uses fixed messages for errors.
+
+The vault checks the session through `GET /api/v1/auth/me` before displaying the account and requesting the selected list. The API scopes the results to the current owner. The client renders titles and filenames as text. A 401 on a protected request clears the view and returns the user to sign-in. A failed login stays on the form. Sign-out requires a successful logout response before the client confirms it.
+
+The account and vault pages use `Cache-Control: no-store`. Leaving the vault clears the rendered records. Restoring a page from the browser’s back-forward cache triggers a fresh load. The [browser evidence](evidence/index.md#checkpoint-12--browser-account-access-and-vault-navigation) records the local checks.
+
 ## Proposed deployment
 
 ```mermaid
@@ -95,7 +103,7 @@ flowchart LR
 | Server-side encryption | Argon2id hashes account passwords. AES-256-GCM protects recoverable vault data. The service can decrypt it, so compromise of the VM or master key could expose all users. Keep the key separate from the database and rehearse recovery with fictional data. |
 | HTTPS and monitoring | Use Nginx with a trusted certificate and renewal checks. Keep Uvicorn private. Use CloudWatch instance metrics and sanitised service logs to investigate failures. |
 
-The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser health check is the implemented use case at this checkpoint.
+The [use-case diagram](diagrams/use-cases.png) shows the proposed service boundary. Its [PlantUML source](diagrams/use-cases.puml) is editable. The browser supports the health check, account access and vault navigation.
 
 ## Provider comparison criteria
 

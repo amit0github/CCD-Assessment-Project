@@ -1,0 +1,124 @@
+* {
+    box-sizing: border-box;
+}
+
+:focus-visible {
+    outline: 3px solid #1266b1;
+    outline-offset: 4px;
+}
+
+.brand {
+    color: inherit;
+    text-decoration: none;
+}
+
+.details {
+    min-width: 0;
+}
+
+.details p:last-child {
+    margin-bottom: 0;
+}
+
+form {
+    display: grid;
+    margin-top: 1.75rem;
+    gap: 0.55rem;
+}
+
+label {
+    font-weight: 650;
+}
+
+#hint, #notice, #account-email {
+    color: #52627b;
+}
+
+#hint {
+    font-size: 0.95rem;
+}
+
+input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #8191ab;
+    border-radius: 0.55rem;
+    font: inherit;
+    padding: 0.8rem;
+    margin-bottom: 0.7rem;
+}
+
+form button {
+    margin-top: 0.5rem;
+}
+
+[role="alert"] {
+    color: #a12031;
+}
+
+[role="alert"]:empty, [role="status"]:empty {
+    margin: 0;
+}
+
+#account:not([hidden]), nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+#account {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#logout {
+    flex-shrink: 0;
+}
+
+nav {
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+}
+
+nav a {
+    padding: 0.8rem 1rem;
+    border-radius: 0.65rem;
+    text-decoration: none;
+}
+
+nav a:hover {
+    background: #e2e9fa;
+}
+
+nav a[aria-current] {
+    color: white;
+    background: var(--blue);
+}
+
+#records {
+    list-style: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+#records li {
+    background: white;
+    border: 1px solid #dbe3ef;
+    border-radius: 0.8rem;
+    padding: 1rem;
+    margin-top: 0.75rem;
+    font-weight: 600;
+}
+
+@media (max-width: 42rem) {
+    #account {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    nav a {
+        flex: 1;
+        text-align: center;
+        padding-inline: 0.25rem;
+    }
+}

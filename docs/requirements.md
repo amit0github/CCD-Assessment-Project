@@ -4,7 +4,7 @@ The project targets an original browser client and REST service for a personal v
 
 ## Functional requirements
 
-The checkpoint numbers identify when each requirement is scheduled. The current implementation covers the foundation, account API, session controls, credential lifecycle, private search, categories, password tools and encrypted document storage. The S3 adapter has passed stub tests. Browser controls and live cloud verification are scheduled separately.
+The checkpoint numbers identify when each requirement is scheduled. The current implementation covers the foundation, account API, session controls, credential lifecycle, private search, categories, password tools and encrypted document storage. The S3 adapter has passed stub tests. Checkpoint 12 covers browser account access and vault navigation. Credential and document controls follow in checkpoints 13 and 14. Live cloud verification is scheduled separately.
 
 | ID | Requirement | Acceptance check | Checkpoints |
 |---|---|---|---|

@@ -1,0 +1,53 @@
+CloudVault checkpoint 12 | 28 December 2026 | Chromium 147.0.7727.15
+Local page responses in order. The final column records header presence only.
+The first logout 503 and the documents 503 were simulated in Playwright.
+Test fixtures were seeded through a separate API client.
+
+Method Path Status X-CSRF-Token
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/register 202 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 401 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 200 Yes
+GET /api/v1/auth/me 200 No
+GET /api/v1/credentials 200 No
+GET /api/v1/auth/me 200 No
+GET /api/v1/credentials 200 No
+GET /api/v1/auth/me 200 No
+GET /api/v1/documents 200 No
+GET /api/v1/auth/me 200 No
+GET /api/v1/credentials 200 No
+GET /api/v1/auth/me 401 No
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 200 Yes
+GET /api/v1/auth/me 200 No
+GET /api/v1/credentials 200 No
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/logout 503 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/logout 204 Yes
+GET /api/v1/auth/me 401 No
+GET /api/v1/auth/me 401 No
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/register 202 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 200 Yes
+GET /api/v1/auth/me 200 No
+GET /api/v1/credentials 200 No
+GET /api/v1/auth/me 200 No
+GET /api/v1/documents 200 No
+GET /api/v1/auth/me 200 No
+GET /api/v1/documents 503 No
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/logout 204 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 401 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 401 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 401 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 401 Yes
+GET /api/v1/auth/csrf 200 No
+POST /api/v1/auth/login 429 Yes

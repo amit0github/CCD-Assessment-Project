@@ -24,3 +24,31 @@ async def test_local_openapi_documents_the_health_endpoint(client):
     schema = await client.get("/openapi.json")
     assert schema.status_code == 200
     assert "200" in schema.json()["paths"]["/health"]["get"]["responses"]
+
+
+@pytest.mark.parametrize(
+    ("path", "script", "marker"),
+    [
+        ("/register", "account", 'autocomplete="new-password"'),
+        ("/login", "account", 'autocomplete="current-password"'),
+        ("/vault", "vault", 'data-section="credentials"'),
+        ("/vault?section=documents", "vault", 'data-section="documents"'),
+    ],
+)
+async def test_private_client_pages_use_local_assets_and_disable_caching(
+    client, path, script, marker
+):
+    page = await client.get(path)
+    assert page.status_code == 200
+    assert page.headers["cache-control"] == "no-store"
+    assert "unsafe-inline" not in page.headers["content-security-policy"]
+    assert marker in page.text
+    for asset in (f"/static/{script}.js", "/static/client.css"):
+        assert asset in page.text
+        assert (await client.get(asset)).status_code == 200
+    assert (await client.get("/static/api.js")).status_code == 200
+
+
+async def test_vault_rejects_unrecognised_sections(client):
+    page = await client.get("/vault?section=unknown")
+    assert page.status_code == 422
